@@ -1,0 +1,3 @@
+output/
+# Uncomment if generating static/css/styles.css from Tailwind input.css:
+# static/css/styles.css

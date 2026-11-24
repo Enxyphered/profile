@@ -1,0 +1,350 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #000;
+  min-height: 100vh;
+  color: #fff;
+  font-family: "Inter", sans-serif;
+}
+
+@property --hero-background-color {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: rgba(24, 51, 111, 0.85);
+}
+
+@property --hero-background-stop {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 19%;
+}
+
+@keyframes hero-background-intro {
+  from {
+    --hero-background-color: rgba(24, 51, 111, 0.85);
+    --hero-background-stop: 19%;
+  }
+
+  to {
+    --hero-background-color: rgba(24, 51, 111, 0.55);
+    --hero-background-stop: 52%;
+  }
+}
+
+.netflix-bg {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  animation: hero-background-intro 0.35s ease-out forwards;
+
+  background:
+    /* 1. Bottom Black Linear Scrim (seamless fade to #000 at bottom edge) */
+    linear-gradient(to top,
+      rgb(0, 0, 0) 0px,
+      rgba(0, 0, 0, 0.92) 40px,
+      rgba(0, 0, 0, 0.7) 100px,
+      rgba(0, 0, 0, 0.35) 180px,
+      rgba(0, 0, 0, 0.1) 250px,
+      rgba(0, 0, 0, 0) 320px),
+    /* 2. Bottom Black Ellipse */
+    radial-gradient(110% 70% at 50% 115%,
+      rgb(0, 0, 0) 0%,
+      rgb(0, 0, 0) 22%,
+      rgba(0, 0, 0, 0.85) 42%,
+      rgba(0, 0, 0, 0.7) 58%,
+      rgba(0, 0, 0, 0.5) 78%,
+      rgba(0, 0, 0, 0.3) 88%,
+      rgba(0, 0, 0, 0.1) 96%,
+      rgba(0, 0, 0, 0) 100%),
+    /* 3. Top Black Linear Scrim */
+    linear-gradient(to bottom,
+      rgba(0, 0, 0, 0.8) 0px,
+      rgba(0, 0, 0, 0) 240px),
+    /* 4. Hero glow */
+    radial-gradient(circle max(1600px, 125vmax) at 50% -54dvh,
+      rgba(5, 10, 25, 0.2) 0%,
+      var(--hero-background-color) var(--hero-background-stop),
+      rgba(12, 25, 56, 0.15) 65%,
+      transparent 100%),
+    rgb(0, 0, 0);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 100dvh;
+  text-align: center;
+  padding: 2rem;
+}
+
+.hero-title {
+  font-family: "Inter", sans-serif;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  /* Subtle top-lit white-to-cool-slate gradient */
+  background: linear-gradient(to bottom, #ffffff 30%, #94a3b8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-subtitle {
+  --subtitle-text: "Software Engineer";
+  box-sizing: content-box;
+  font-family: "JetBrains Mono", monospace;
+  font-size: clamp(0.8rem, 2vw, 1.25rem);
+  font-weight: 400;
+  color: #93c5fd;
+  line-height: 1.1;
+
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0ch;
+  border-right: 2px solid #60a5fa;
+  animation:
+    typewriter-cycle 15s 0.2s forwards,
+    blink-caret 0.8s step-end infinite;
+}
+
+@keyframes blink-caret {
+
+  from,
+  to {
+    border-color: transparent;
+  }
+
+  50% {
+    border-color: #60a5fa;
+  }
+}
+
+.hero-subtitle::before {
+  content: var(--subtitle-text);
+}
+
+@keyframes typewriter-cycle {
+
+  0%,
+  11.5% {
+    --subtitle-text: "Software Engineer";
+  }
+
+  0% {
+    width: 0ch;
+    animation-timing-function: steps(17, end);
+  }
+
+  4.5%,
+  9.5% {
+    width: 17ch;
+    animation-timing-function: steps(17, end);
+  }
+
+  11.5% {
+    width: 0ch;
+  }
+
+  11.51%,
+  23% {
+    --subtitle-text: "Software Architect";
+  }
+
+  11.51% {
+    width: 0ch;
+    animation-timing-function: steps(18, end);
+  }
+
+  16%,
+  21% {
+    width: 18ch;
+    animation-timing-function: steps(18, end);
+  }
+
+  23% {
+    width: 0ch;
+  }
+
+  23.01%,
+  34.5% {
+    --subtitle-text: "Reverse Engineer";
+  }
+
+  23.01% {
+    width: 0ch;
+    animation-timing-function: steps(16, end);
+  }
+
+  27.5%,
+  32.5% {
+    width: 16ch;
+    animation-timing-function: steps(16, end);
+  }
+
+  34.5% {
+    width: 0ch;
+  }
+
+  34.51%,
+  46% {
+    --subtitle-text: "Web Programmer";
+  }
+
+  34.51% {
+    width: 0ch;
+    animation-timing-function: steps(14, end);
+  }
+
+  39%,
+  44% {
+    width: 14ch;
+    animation-timing-function: steps(14, end);
+  }
+
+  46% {
+    width: 0ch;
+  }
+
+  46.01%,
+  57.5% {
+    --subtitle-text: "Cloud Native Engineer";
+  }
+
+  46.01% {
+    width: 0ch;
+    animation-timing-function: steps(21, end);
+  }
+
+  50.5%,
+  55.5% {
+    width: 21ch;
+    animation-timing-function: steps(21, end);
+  }
+
+  57.5% {
+    width: 0ch;
+  }
+
+  57.51%,
+  69% {
+    --subtitle-text: "Network Administrator";
+  }
+
+  57.51% {
+    width: 0ch;
+    animation-timing-function: steps(21, end);
+  }
+
+  62%,
+  67% {
+    width: 21ch;
+    animation-timing-function: steps(21, end);
+  }
+
+  69% {
+    width: 0ch;
+  }
+
+  69.01%,
+  80.5% {
+    --subtitle-text: "Database Administrator";
+  }
+
+  69.01% {
+    width: 0ch;
+    animation-timing-function: steps(22, end);
+  }
+
+  73.5%,
+  78.5% {
+    width: 22ch;
+    animation-timing-function: steps(22, end);
+  }
+
+  80.5% {
+    width: 0ch;
+  }
+
+  80.51%,
+  92% {
+    --subtitle-text: "Cyber Security Expert";
+  }
+
+  80.51% {
+    width: 0ch;
+    animation-timing-function: steps(21, end);
+  }
+
+  85%,
+  90% {
+    width: 21ch;
+    animation-timing-function: steps(21, end);
+  }
+
+  92% {
+    width: 0ch;
+  }
+
+  92.01%,
+  100% {
+    --subtitle-text: "The guy you call when all else fails";
+  }
+
+  92.01% {
+    width: 0ch;
+    animation-timing-function: steps(36, end);
+  }
+
+  100% {
+    width: 36ch;
+  }
+}
+
+/* ===================
+   Scrollbar Styling
+   =================== */
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.35);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: rgba(255, 255, 255, 0.48);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  }
+}
