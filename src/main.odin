@@ -1,6 +1,7 @@
 package main
 
 import "core:fmt"
+import "core:os"
 import http "../lib/odnet/odnetlib"
 import contact "features/contact"
 import profile "features/profile"
@@ -28,8 +29,12 @@ main :: proc() {
 	static_options.in_memory = true
 	static_options.max_age_seconds = 10
 
-	http.server_static(&server, "/", "static", static_options)
+	if !http.server_static(&server, "/", "static", static_options) {
+		fmt.eprintln("Failed to mount static directory")
+		os.exit(1)
+	}
 
-	fmt.println("Server running on http://localhost:8080")
+	fmt.printfln("Server running on http://localhost:%d", server_config.port)
+	free_all(context.temp_allocator)
 	http.server_start(&server)
 }
