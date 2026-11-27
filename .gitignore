@@ -1,3 +1,5 @@
 output/
-# Uncomment if generating static/css/styles.css from Tailwind input.css:
-# static/css/styles.css
+static/css/styles.css
+*template_gen.odin
+.env
+lib/curl/

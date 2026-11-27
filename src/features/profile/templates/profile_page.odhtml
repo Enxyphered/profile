@@ -1,0 +1,443 @@
+<div class="page-shell">
+  <!-- Sticky Index Rail -->
+  <aside class="spine" aria-label="Section Index">
+    <span class="spine__dot" aria-hidden="true"></span>
+    <ul class="spine__nav">
+      <li><a href="#sec-profile" class="is-active">Profile</a></li>
+      <li><a href="#sec-craft">Hospitality</a></li>
+      <li><a href="#sec-engineering">Engineering</a></li>
+      <li><a href="#sec-timeline">Timeline</a></li>
+      <li><a href="#sec-recognition">Recognition</a></li>
+      <li><a href="#sec-resorts">Resorts</a></li>
+      <li><a href="#sec-contact">Reach Out</a></li>
+    </ul>
+  </aside>
+
+  <main class="page-shell__main">
+    <!-- Panoramic Hero Stage -->
+    <section id="sec-profile" class="hero-stage">
+      <div class="hero-stage__panorama">
+        <img id="hero-panorama-img" class="hero-stage__img" src="/images/profile-landscape.jpg" alt="Ahmed Shaamil" />
+      </div>
+
+      <div class="hero-stage__bottom">
+        <h1 class="hero-stage__name">Ahmed Shaamil</h1>
+        <div class="hero-stage__meta">
+          <p class="hero-stage__meta-line hero-stage__meta-line--lead">Products &amp; Development Specialist</p>
+          <p class="hero-stage__meta-line">Resort Systems, Data &amp; Development</p>
+          <p class="hero-stage__meta-line">2017 — now · 110+ Properties</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01. Hospitality Systems (Asymmetric Editorial Index) -->
+    <section id="sec-craft" class="hospitality-index" aria-labelledby="hospitality-index-heading">
+      <div class="hospitality-index__container">
+        <div class="hospitality-index__grid">
+          <aside class="hospitality-index__aside">
+            <div class="hospitality-index__eyebrow">
+              <span class="hospitality-index__eyebrow-num">01</span>
+              <span class="hospitality-index__eyebrow-rule" aria-hidden="true"></span>
+              <span class="hospitality-index__eyebrow-label">Hospitality Systems</span>
+            </div>
+
+            <h2 id="hospitality-index-heading" class="hospitality-index__statement">
+              Built with <em>kindness</em>, optimized for <em>efficiency</em>.
+            </h2>
+
+            <p class="hospitality-index__note">
+              Core enterprise architecture, PMS/POS integrations, and operational analytics across 100+ properties.
+            </p>
+
+            <div class="hospitality-index__colophon" aria-hidden="true">
+              <span>Hospitality Domain</span>
+            </div>
+          </aside>
+
+          <div class="hospitality-index__index-wrap">
+            <div class="hospitality-index__list-header" aria-hidden="true">
+              <span>Discipline</span>
+              <span>Focus</span>
+            </div>
+
+            <ol class="hospitality-index__list">
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">01</span>
+                <h3 class="hospitality-index__title">Enterprise Systems Architecture</h3>
+                <span class="hospitality-index__tag">Core Infrastructure</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">02</span>
+                <h3 class="hospitality-index__title">Simphony &times; Opera Integration</h3>
+                <span class="hospitality-index__tag">POS &times; PMS</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">03</span>
+                <h3 class="hospitality-index__title">Simphony &times; BO Integration</h3>
+                <span class="hospitality-index__tag">POS &times; BO</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">04</span>
+                <h3 class="hospitality-index__title">Reporting &amp; Analytics</h3>
+                <span class="hospitality-index__tag">BUSINESS INTELIGENCE</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">05</span>
+                <h3 class="hospitality-index__title">Data Warehousing <br />&amp;PowerBI</h3>
+                <span class="hospitality-index__tag">Pipelines &amp; Dashboards</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">06</span>
+                <h3 class="hospitality-index__title">POS Implementation</h3>
+                <span class="hospitality-index__tag">Greenfield &amp; Migration</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">07</span>
+                <h3 class="hospitality-index__title">Fiscal &amp; Compliance Interfaces</h3>
+                <span class="hospitality-index__tag">Tax &amp; Regulatory</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">08</span>
+                <h3 class="hospitality-index__title">Payment Gateway &amp; EFT</h3>
+                <span class="hospitality-index__tag">Terminal &amp; Settlement</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">09</span>
+                <h3 class="hospitality-index__title">Enterprise Configuration Standardization</h3>
+                <span class="hospitality-index__tag">Group Governance</span>
+              </li>
+              <li class="hospitality-index__item" tabindex="0">
+                <span class="hospitality-index__num" aria-hidden="true">10</span>
+                <h3 class="hospitality-index__title">Hotline Support</h3>
+                <span class="hospitality-index__tag">Mission-Critical Ops</span>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. Engineering & Systems Programming (Dual-Pillar) -->
+    <section id="sec-engineering" class="engineering-pillars" aria-labelledby="engineering-pillars-title">
+      <div class="engineering-pillars__container">
+        <header class="engineering-pillars__header">
+          <div class="engineering-pillars__meta-bar">
+            <span class="engineering-pillars__eyebrow">
+              <span class="engineering-pillars__eyebrow-num">02</span>
+              <span class="engineering-pillars__eyebrow-rule" aria-hidden="true"></span>
+              <span>Engineering &amp; Systems</span>
+            </span>
+          </div>
+          <div class="engineering-pillars__intro">
+            <h2 id="engineering-pillars-title" class="engineering-pillars__title">
+              Software &amp; <em>Systems</em>
+            </h2>
+            <p class="engineering-pillars__lede">
+              From everyday application tooling and automation to low-latency media, compilers, and reverse engineering.
+            </p>
+          </div>
+        </header>
+
+        <div class="engineering-pillars__architecture">
+          <article class="engineering-pillars__pillar engineering-pillars__pillar--left" aria-labelledby="engineering-pillars-pillar-1">
+            <div class="engineering-pillars__capital">
+              <div class="engineering-pillars__numeral-row">
+                <span class="engineering-pillars__numeral" aria-hidden="true">I</span>
+              </div>
+              <h3 id="engineering-pillars-pillar-1" class="engineering-pillars__pillar-title">01 / Applications &amp; Automation</h3>
+              <p class="engineering-pillars__pillar-desc">
+                Practical software, internal utilities, and workflow automation built for reliability.
+              </p>
+            </div>
+
+            <ol class="engineering-pillars__list">
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">01.1</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Web Programming</h4>
+                  <p class="engineering-pillars__detail">Full-stack HTTP services, templates, and reactive front-end interfaces.</p>
+                </div>
+                <span class="engineering-pillars__tag">Full-Stack</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">01.2</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Desktop Programming</h4>
+                  <p class="engineering-pillars__detail">Native Windows &amp; cross-platform GUI applications and system utilities.</p>
+                </div>
+                <span class="engineering-pillars__tag">Native UI</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">01.3</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Tools Programming</h4>
+                  <p class="engineering-pillars__detail">CLI utilities, code generators, and developer-facing workflow tools.</p>
+                </div>
+                <span class="engineering-pillars__tag">CLI &amp; Gen</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">01.4</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Scripting &amp; Automation</h4>
+                  <p class="engineering-pillars__detail">Data pipelines, batch processors, and operational task automation.</p>
+                </div>
+                <span class="engineering-pillars__tag">Pipelines</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">01.5</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">API &amp; Webhook Integrations</h4>
+                  <p class="engineering-pillars__detail">Third-party service bridges, auth flows, and resilient sync workers.</p>
+                </div>
+                <span class="engineering-pillars__tag">REST &amp; RPC</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">01.6</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Database &amp; ETL Tooling</h4>
+                  <p class="engineering-pillars__detail">Schema design, query optimization, and automated data ingestion.</p>
+                </div>
+                <span class="engineering-pillars__tag">SQL &amp; Schemas</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">01.7</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Build &amp; Release Pipelines</h4>
+                  <p class="engineering-pillars__detail">Automated packaging, asset compilation, and deployment scripts.</p>
+                </div>
+                <span class="engineering-pillars__tag">CI / Tooling</span>
+              </li>
+            </ol>
+          </article>
+
+          <div class="engineering-pillars__spine" aria-hidden="true"></div>
+
+          <article class="engineering-pillars__pillar engineering-pillars__pillar--right" aria-labelledby="engineering-pillars-pillar-2">
+            <div class="engineering-pillars__capital">
+              <div class="engineering-pillars__numeral-row">
+                <span class="engineering-pillars__numeral" aria-hidden="true">II</span>
+              </div>
+              <h3 id="engineering-pillars-pillar-2" class="engineering-pillars__pillar-title">02 / Systems &amp; Internals</h3>
+              <p class="engineering-pillars__pillar-desc">
+                Performance-critical engineering, binary analysis, and custom language architecture.
+              </p>
+            </div>
+
+            <ol class="engineering-pillars__list">
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">02.1</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Language Design</h4>
+                  <p class="engineering-pillars__detail">Lexers, parsers, ASTs, and domain-specific template compilers.</p>
+                </div>
+                <span class="engineering-pillars__tag">Compilers</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">02.2</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Low-Latency Video</h4>
+                  <p class="engineering-pillars__detail">Real-time frame pipelines, hardware decoding, and minimal-jitter playback.</p>
+                </div>
+                <span class="engineering-pillars__tag">Real-Time</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">02.3</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Reverse Engineering &amp; Bug Hunting</h4>
+                  <p class="engineering-pillars__detail">Binary decompilation, protocol inspection, and root-cause diagnostics.</p>
+                </div>
+                <span class="engineering-pillars__tag">Analysis</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">02.4</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">String Interpolation Architecture</h4>
+                  <p class="engineering-pillars__detail">High-efficiency, zero-allocation formatting and template emission.</p>
+                </div>
+                <span class="engineering-pillars__tag">Zero-Alloc</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">02.5</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Network &amp; Socket Programming</h4>
+                  <p class="engineering-pillars__detail">Event-driven I/O loops, raw TCP/HTTP engines, and connection pooling.</p>
+                </div>
+                <span class="engineering-pillars__tag">IOCP &amp; Epoll</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">02.6</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Systems &amp; Concurrency Architecture</h4>
+                  <p class="engineering-pillars__detail">Lock-free primitives, async I/O orchestration, and multi-threaded runtimes.</p>
+                </div>
+                <span class="engineering-pillars__tag">Concurrency</span>
+              </li>
+              <li class="engineering-pillars__item">
+                <span class="engineering-pillars__index">02.7</span>
+                <div class="engineering-pillars__content">
+                  <h4 class="engineering-pillars__name">Binary &amp; Protocol Parsing</h4>
+                  <p class="engineering-pillars__detail">Zero-copy frame decoders, custom wire formats, and state machines.</p>
+                </div>
+                <span class="engineering-pillars__tag">Wire Formats</span>
+              </li>
+            </ol>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-timeline" class="timeline" aria-label="Career Progression">
+      <div class="section-header">
+        <span class="section-kicker">Career Progression</span>
+        <span class="section-header__meta">2017 — now</span>
+      </div>
+
+      <div class="timeline__list">
+        <div class="timeline__item">
+          <span class="timeline__year">2017 — 2019</span>
+          <span class="timeline__role--tier-1">POS Support Specialist</span>
+        </div>
+        <div class="timeline__item">
+          <span class="timeline__year">2019 — 2021</span>
+          <span class="timeline__role--tier-2">POS Products Implementation &amp; Support Specialist</span>
+        </div>
+        <div class="timeline__item">
+          <span class="timeline__year">2021 — 2024</span>
+          <span class="timeline__role--tier-3">Products Specialist</span>
+        </div>
+        <div class="timeline__item">
+          <span class="timeline__year">2024 — now</span>
+          <span class="timeline__role--tier-4">Products &amp; Development Specialist</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiet Recognition -->
+    <section id="sec-recognition" class="recognition" aria-label="Quiet Recognition">
+      <span class="section-kicker">Quiet Recognition</span>
+
+      <div class="recognition__grid">
+        <div>
+          <span class="recognition__stamp">Final Escalation</span>
+        </div>
+
+        <div class="recognition__body">
+          <blockquote class="recognition__quote">
+            “If all else fails, <span class="recognition__highlight">call Shaamil.</span>”
+          </blockquote>
+          <span class="recognition__attribution">&mdash; Ariya Hartono &ndash; Deputy General Manager</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Edge-Masked Dual Drift (Resorts & Clients Logos) -->
+    <section id="sec-resorts" class="clients" aria-label="Selected Resorts and Clients">
+      <div class="section-header">
+        <span class="section-kicker">Selected Resorts &amp; Clients</span>
+      </div>
+
+      <div class="ribbon ribbon--logos">
+        <div class="ribbon__track">
+          <span class="logo-mark logo-mark--serif">Soneva Fushi</span>
+          <span class="logo-mark logo-mark--tracked">AMILLAFUSHI</span>
+          <span class="logo-mark">FOUR SEASONS</span>
+          <span class="logo-mark logo-mark--serif">One&amp;Only Reethi Rah</span>
+          <span class="logo-mark logo-mark--tracked">KUDADOO</span>
+          <span class="logo-mark logo-mark--serif">Milaidhoo</span>
+          <span class="logo-mark">BAROS MALDIVES</span>
+          <span class="logo-mark logo-mark--serif">Huvafen Fushi</span>
+          <span class="logo-mark logo-mark--tracked">THE RESIDENCE MALDIVES DHIGURAH</span>
+          <span class="logo-mark logo-mark--serif">Cocoa Island</span>
+          <span class="logo-mark logo-mark--serif">Soneva Fushi</span>
+          <span class="logo-mark logo-mark--tracked">AMILLAFUSHI</span>
+          <span class="logo-mark">FOUR SEASONS</span>
+          <span class="logo-mark logo-mark--serif">One&amp;Only Reethi Rah</span>
+          <span class="logo-mark logo-mark--tracked">KUDADOO</span>
+          <span class="logo-mark logo-mark--serif">Milaidhoo</span>
+          <span class="logo-mark">BAROS MALDIVES</span>
+          <span class="logo-mark logo-mark--serif">Huvafen Fushi</span>
+          <span class="logo-mark logo-mark--tracked">THE RESIDENCE MALDIVES DHIGURAH</span>
+          <span class="logo-mark logo-mark--serif">Cocoa Island</span>
+        </div>
+
+        <div class="ribbon__track ribbon__track--reverse">
+          <span class="logo-mark logo-mark--tracked">NOVA KURAMATHI</span>
+          <span class="logo-mark logo-mark--serif">Vilu Reef</span>
+          <span class="logo-mark">SIX SENSES LAAMU</span>
+          <span class="logo-mark logo-mark--serif">Velaa Private Island</span>
+          <span class="logo-mark logo-mark--tracked">VAKKARU</span>
+          <span class="logo-mark logo-mark--serif">Finolhu Baa Atoll</span>
+          <span class="logo-mark">EMERALD MALDIVES</span>
+          <span class="logo-mark logo-mark--serif">Kanuhura</span>
+          <span class="logo-mark logo-mark--tracked">SIRRU FEN FUSHI</span>
+          <span class="logo-mark logo-mark--serif">Pullman Maamutaa</span>
+          <span class="logo-mark logo-mark--tracked">NOVA KURAMATHI</span>
+          <span class="logo-mark logo-mark--serif">Vilu Reef</span>
+          <span class="logo-mark">SIX SENSES LAAMU</span>
+          <span class="logo-mark logo-mark--serif">Velaa Private Island</span>
+          <span class="logo-mark logo-mark--tracked">VAKKARU</span>
+          <span class="logo-mark logo-mark--serif">Finolhu Baa Atoll</span>
+          <span class="logo-mark">EMERALD MALDIVES</span>
+          <span class="logo-mark logo-mark--serif">Kanuhura</span>
+          <span class="logo-mark logo-mark--tracked">SIRRU FEN FUSHI</span>
+          <span class="logo-mark logo-mark--serif">Pullman Maamutaa</span>
+        </div>
+
+        <div class="ribbon__track ribbon__track--slow">
+          <span class="logo-mark">JOALI</span>
+          <span class="logo-mark logo-mark--serif">Gili Lankanfushi</span>
+          <span class="logo-mark logo-mark--tracked">SONEVA JANI</span>
+          <span class="logo-mark logo-mark--serif">The Nautilus</span>
+          <span class="logo-mark">OZEN RESERVE BOLIFUSHI</span>
+          <span class="logo-mark logo-mark--serif">Lily Beach</span>
+          <span class="logo-mark logo-mark--tracked">KURUMBA</span>
+          <span class="logo-mark logo-mark--serif">Velassaru</span>
+          <span class="logo-mark">HERITANCE AARAH</span>
+          <span class="logo-mark logo-mark--serif">Soneva Secret</span>
+          <span class="logo-mark">JOALI</span>
+          <span class="logo-mark logo-mark--serif">Gili Lankanfushi</span>
+          <span class="logo-mark logo-mark--tracked">SONEVA JANI</span>
+          <span class="logo-mark logo-mark--serif">The Nautilus</span>
+          <span class="logo-mark">OZEN RESERVE BOLIFUSHI</span>
+          <span class="logo-mark logo-mark--serif">Lily Beach</span>
+          <span class="logo-mark logo-mark--tracked">KURUMBA</span>
+          <span class="logo-mark logo-mark--serif">Velassaru</span>
+          <span class="logo-mark">HERITANCE AARAH</span>
+          <span class="logo-mark logo-mark--serif">Soneva Secret</span>
+        </div>
+
+        <div class="ribbon__track ribbon__track--reverse-slow">
+          <span class="logo-mark logo-mark--serif">COMO Maalifushi</span>
+          <span class="logo-mark logo-mark--tracked">ANANTARA KIHAVAH</span>
+          <span class="logo-mark">LUX* SOUTH ARI</span>
+          <span class="logo-mark logo-mark--serif">InterContinental</span>
+          <span class="logo-mark logo-mark--tracked">SIYAM WORLD</span>
+          <span class="logo-mark logo-mark--serif">Hideaway Beach</span>
+          <span class="logo-mark">COCO BODU HITHI</span>
+          <span class="logo-mark logo-mark--serif">Avani + Fares</span>
+          <span class="logo-mark logo-mark--tracked">SO/ MALDIVES</span>
+          <span class="logo-mark logo-mark--serif">Adaaran Select Hudhuranfushi</span>
+          <span class="logo-mark logo-mark--serif">COMO Maalifushi</span>
+          <span class="logo-mark logo-mark--tracked">ANANTARA KIHAVAH</span>
+          <span class="logo-mark">LUX* SOUTH ARI</span>
+          <span class="logo-mark logo-mark--serif">InterContinental</span>
+          <span class="logo-mark logo-mark--tracked">SIYAM WORLD</span>
+          <span class="logo-mark logo-mark--serif">Hideaway Beach</span>
+          <span class="logo-mark">COCO BODU HITHI</span>
+          <span class="logo-mark logo-mark--serif">Avani + Fares</span>
+          <span class="logo-mark logo-mark--tracked">SO/ MALDIVES</span>
+          <span class="logo-mark logo-mark--serif">Adaaran Select Hudhuranfushi</span>
+        </div>
+      </div>
+
+      <p class="clients__footnote">and 90+ independent properties worldwide.</p>
+    </section>
+
+    <!-- Inline Editorial Contact -->
+    <section id="sec-contact" class="contact" aria-label="Contact and Verification">
+{slot}
+    </section>
+  </main>
+</div>
+
+<script src="/js/contact.js" defer></script>

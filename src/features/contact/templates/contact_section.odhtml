@@ -1,0 +1,89 @@
+@import ui "../../shared/ui"
+@props(
+  vm: Contact_View_Model
+)
+<span class="section-kicker">Reach Out</span>
+
+@if (vm.state == .Default) {
+<form method="post" action="/contact/request" data-contact-form="request">
+  <p class="contact-form">
+    Hello Shaamil, I’m
+    <input class="contact-form__input" type="text" name="name" value="{ui.escape_html(vm.name)}" placeholder="your name" required />
+    from
+    <input class="contact-form__input" type="text" name="company" value="{ui.escape_html(vm.company)}" placeholder="resort / company" required />.
+    You can reach me at
+    <input class="contact-form__input" type="text" name="contact" value="{ui.escape_html(vm.contact)}" placeholder="email or phone" required />.
+  </p>
+  <button class="btn" type="submit">Request Reach Out →</button>
+@if (vm.has_error) {
+  <div class="status-banner status-banner--inline" role="alert">
+    <span class="status-banner__badge status-banner__badge--error">{ui.escape_html(vm.stamp_label)}</span>
+    <div class="status-banner__divider"></div>
+    <p class="status-banner__message--error">{ui.escape_html(vm.stamp_msg)}</p>
+  </div>
+}
+</form>
+} @else {
+<p class="contact-form">
+  Hello Shaamil, I’m
+  <span class="contact-form__input--locked">{ui.escape_html(vm.name)}</span>
+  from
+  <span class="contact-form__input--locked">{ui.escape_html(vm.company)}</span>.
+  You can reach me at
+  <span class="contact-form__input--locked">{ui.escape_html(vm.contact)}</span>.
+</p>
+
+@if (vm.state == .Otp_Verification || vm.state == .Otp_Already_Sent || vm.state == .Otp_Incorrect) {
+<form method="post" action="/contact/verify" data-contact-form="verify">
+  <input type="hidden" name="contact" value="{ui.escape_html(vm.contact)}" />
+  <input type="hidden" name="code" value="" />
+  <div class="otp">
+@if (vm.state == .Otp_Verification) {
+    <span class="otp__prompt">6-digit verification code sent to your email / phone:</span>
+}
+    <div class="otp__digits">
+@foreach d, idx in vm.digits {
+      <input class="otp__slot" type="text" name="d{idx}" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="Verification digit {idx + 1}" placeholder="•" value="{ui.escape_html(d)}" />
+}
+    </div>
+    <div class="otp__actions">
+      <button class="btn" type="submit">Verify &amp; Confirm →</button>
+      <button class="btn btn--link" type="button" data-contact-action="resend" data-url="/contact/resend" data-contact="{ui.escape_html(vm.contact)}">Resend code</button>
+    </div>
+  </div>
+</form>
+
+@if (vm.state == .Otp_Already_Sent) {
+<div class="status-banner" role="status">
+  <span class="status-banner__badge status-banner__badge--error">{ui.escape_html(vm.stamp_label)}</span>
+  <div class="status-banner__divider"></div>
+  <p class="status-banner__message--error">{ui.escape_html(vm.stamp_msg)}</p>
+</div>
+}
+@if (vm.state == .Otp_Incorrect) {
+<div class="status-banner" role="alert">
+  <span class="status-banner__badge status-banner__badge--error">{ui.escape_html(vm.stamp_label)}</span>
+  <div class="status-banner__divider"></div>
+  <p class="status-banner__message--error">{ui.escape_html(vm.stamp_msg)}</p>
+</div>
+}
+} @else if (vm.state == .Rate_Limit_Error) {
+<div class="status-banner" role="alert">
+  <span class="status-banner__badge status-banner__badge--error">{ui.escape_html(vm.stamp_label)}</span>
+  <div class="status-banner__divider"></div>
+  <p class="status-banner__message--error">{ui.escape_html(vm.stamp_msg)}</p>
+</div>
+<div class="contact__reset">
+  <button class="btn btn--link" type="button" data-contact-action="reset" data-url="/contact/reset">Use another contact</button>
+</div>
+} @else if (vm.state == .Confirmed) {
+<div class="status-banner" role="status">
+  <span class="status-banner__badge status-banner__badge--success">{ui.escape_html(vm.stamp_label)}</span>
+  <div class="status-banner__divider"></div>
+  <p class="status-banner__message--success">{ui.escape_html(vm.stamp_msg)}</p>
+</div>
+<div class="contact__reset">
+  <button class="btn btn--link" type="button" data-contact-action="reset" data-url="/contact/reset">Send another message</button>
+</div>
+}
+}

@@ -42,10 +42,12 @@ if defined INPUT_CSS (
     )
 )
 
-REM 3. Compile templates if templates/ exists in root or src/
+REM 3. Compile templates if any templates/ directory exists in root or src/
 set "HAS_TEMPLATES=0"
 if exist "templates" set "HAS_TEMPLATES=1"
 if exist "src\templates" set "HAS_TEMPLATES=1"
+if exist "src\features" set "HAS_TEMPLATES=1"
+if exist "src\shared" set "HAS_TEMPLATES=1"
 
 if "%HAS_TEMPLATES%"=="1" (
     set "ODNETGEN_BIN="
@@ -68,6 +70,7 @@ if "%HAS_TEMPLATES%"=="1" (
 )
 
 REM 4. Build Odin application
+if exist "lib\curl\libcurl-x64.dll" copy /Y "lib\curl\libcurl-x64.dll" "output\libcurl-x64.dll" >nul
 echo [3/3] Building Odin app from '!ODIN_TARGET!'...
 odin build !ODIN_TARGET! -out:output\app.exe -o:speed
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%

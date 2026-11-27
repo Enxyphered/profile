@@ -1,0 +1,65 @@
+@layer components {
+  .timeline {
+    padding: 8rem 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3.75rem;
+  }
+
+  .timeline__list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7.5rem;
+  }
+
+  .timeline__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.5rem;
+  }
+
+  .timeline__year {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--color-ink-muted);
+    min-width: 110px;
+  }
+
+  .timeline__role--tier-1 {
+    font-size: 1rem;
+    color: var(--color-ink-faint);
+  }
+
+  .timeline__role--tier-2 {
+    font-size: 1.35rem;
+    color: var(--color-ink-muted);
+  }
+
+  .timeline__role--tier-3 {
+    font-size: 1.85rem;
+    color: rgba(236, 234, 228, 0.78);
+    font-family: var(--font-serif);
+  }
+
+  .timeline__role--tier-4 {
+    font-size: clamp(2.1rem, 3.8vw, 3.1rem);
+    color: var(--color-ink);
+    font-family: var(--font-serif);
+    line-height: 1.05;
+  }
+
+  @media (max-width: 820px) {
+    .timeline {
+      padding: 3.5rem 1.5rem;
+    }
+
+    .timeline__item {
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+  }
+}

@@ -1,0 +1,127 @@
+@layer components {
+  .section-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+    margin-block: 1.5rem 0.75rem;
+  }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2rem;
+    margin-block: 1.5rem 0.75rem;
+  }
+
+  .section-header .section-kicker {
+    margin: 0;
+  }
+
+  .section-header__meta {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--color-ink-soft);
+  }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--color-rule-strong);
+    color: var(--color-ink);
+    padding: 0.85rem 2rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .btn:hover {
+    background-color: var(--color-ink);
+    color: var(--color-bg);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+
+  .btn--link {
+    border: none;
+    padding: 0;
+    font-size: 0.7rem;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--color-ink-muted);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    transition: color 0.2s ease;
+  }
+
+  .btn--link:hover {
+    background-color: transparent;
+    color: var(--color-ink);
+  }
+
+  .status-banner {
+    max-width: 680px;
+    display: grid;
+    grid-template-columns: auto 1px 1fr;
+    gap: 2rem;
+    align-items: center;
+  }
+
+  .status-banner--inline {
+    margin-block-start: 2rem;
+  }
+
+  .status-banner__badge {
+    padding: 0.4rem 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .status-banner__badge--error {
+    border: 1px solid var(--color-error-border);
+    color: var(--color-error);
+  }
+
+  .status-banner__badge--success {
+    border: 1px solid var(--color-success-border);
+    color: var(--color-success);
+  }
+
+  .status-banner__divider {
+    width: 1px;
+    height: 36px;
+    background-color: var(--color-rule);
+  }
+
+  .status-banner__message--error {
+    font-size: 0.95rem;
+    color: var(--color-error);
+  }
+
+  .status-banner__message--success {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 1.2rem;
+    color: var(--color-success);
+  }
+
+  @media (max-width: 820px) {
+    .status-banner {
+      grid-template-columns: 1fr;
+      gap: 0.85rem;
+    }
+
+    .status-banner__divider {
+      display: none;
+    }
+  }
+}

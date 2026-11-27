@@ -1,0 +1,27 @@
+@layer reset, tokens, base, layout, components, utilities;
+
+@layer tokens {
+  :root {
+    --color-bg: #0b0b0d;
+    --color-surface: #131316;
+    --color-surface-elevated: #1b1b20;
+    --color-ink: #eceae4;
+    --color-ink-muted: #7c7a74;
+    --color-ink-faint: #4c4b47;
+    --color-ink-soft: rgba(236, 234, 228, 0.72);
+    --color-rule: rgba(236, 234, 228, 0.12);
+    --color-rule-strong: rgba(236, 234, 228, 0.28);
+
+    --color-error: #e08a4b;
+    --color-error-border: rgba(224, 138, 75, 0.35);
+    --color-success: #6fa87c;
+    --color-success-border: rgba(111, 168, 124, 0.4);
+
+    --font-sans: "Inter", "Helvetica Neue", system-ui, -apple-system, sans-serif;
+    --font-serif: "Newsreader", "Georgia", serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+    --container-max: 1320px;
+    --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
