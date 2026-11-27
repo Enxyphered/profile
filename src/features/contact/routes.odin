@@ -12,22 +12,28 @@ default_store: Contact_Store
 default_store_once: sync.Once
 
 @(private)
-store_initialized := false
+active_store: ^Contact_Store
 
 @(private)
 init_default_store :: proc() {
-	if !store_initialized {
-		store_init(&default_store)
-		store_initialized = true
-	}
+	store_init(&default_store)
 }
 
 ensure_default_store :: proc() {
 	sync.once_do(&default_store_once, init_default_store)
 }
 
-register_routes :: proc(s: ^http.Server) {
+@(private)
+get_store :: proc() -> ^Contact_Store {
+	if active_store != nil {
+		return active_store
+	}
 	ensure_default_store()
+	return &default_store
+}
+
+register_routes :: proc(s: ^http.Server) {
+	_ = get_store()
 	http.server_post(s, "/contact/request", handle_contact_request)
 	http.server_post(s, "/contact/verify", handle_verify_otp)
 	http.server_post(s, "/contact/resend", handle_resend_otp)
@@ -43,8 +49,11 @@ render_default_contact_slot :: proc(b: ^strings.Builder, user_data: rawptr = nil
 
 @(private)
 extract_code_from_request :: proc(req: ^http.Request) -> string {
-	if code, ok := http.get_form_value(req, "code"); ok && len(strings.trim_space(code)) > 0 {
-		return code
+	if code, ok := http.get_form_value(req, "code"); ok {
+		trimmed := strings.trim_space(code)
+		if len(trimmed) > 0 {
+			return trimmed
+		}
 	}
 
 	b := strings.builder_make(context.temp_allocator)
@@ -69,7 +78,15 @@ render_contact_response :: proc(res: ^http.Response, vm: Contact_View_Model) {
 require_valid_contact_token :: proc(req: ^http.Request, res: ^http.Response) -> bool {
 	token, ok := http.get_form_value(req, "token", context.temp_allocator)
 	if !ok || !verify_contact_token(token) {
-		http.response_set_html(res, "<p role=\"alert\">Invalid or expired request token.</p>")
+		render_contact_response(
+			res,
+			Contact_View_Model{
+				state       = .Default,
+				has_error   = true,
+				stamp_label = "Session Expired",
+				stamp_msg   = "Your session token expired. Please submit your request again.",
+			},
+		)
 		res.status = .Forbidden
 		return false
 	}
@@ -78,37 +95,37 @@ require_valid_contact_token :: proc(req: ^http.Request, res: ^http.Response) -> 
 
 handle_contact_request :: proc(req: ^http.Request, res: ^http.Response) {
 	free_all(context.temp_allocator)
-	ensure_default_store()
+	store := get_store()
 	if !require_valid_contact_token(req, res) do return
 
 	name, _ := http.get_form_value(req, "name")
 	company, _ := http.get_form_value(req, "company")
 	contact_val, _ := http.get_form_value(req, "contact")
 
-	vm := submit_contact_request(&default_store, name, company, contact_val)
+	vm := submit_contact_request(store, name, company, contact_val)
 	render_contact_response(res, vm)
 }
 
 handle_verify_otp :: proc(req: ^http.Request, res: ^http.Response) {
 	free_all(context.temp_allocator)
-	ensure_default_store()
+	store := get_store()
 	if !require_valid_contact_token(req, res) do return
 
 	contact_val, _ := http.get_form_value(req, "contact")
 	code := extract_code_from_request(req)
 
-	vm := verify_otp(&default_store, contact_val, code)
+	vm := verify_otp(store, contact_val, code)
 	render_contact_response(res, vm)
 }
 
 handle_resend_otp :: proc(req: ^http.Request, res: ^http.Response) {
 	free_all(context.temp_allocator)
-	ensure_default_store()
+	store := get_store()
 	if !require_valid_contact_token(req, res) do return
 
 	contact_val, _ := http.get_form_value(req, "contact")
 
-	vm := resend_otp(&default_store, contact_val)
+	vm := resend_otp(store, contact_val)
 	render_contact_response(res, vm)
 }
 

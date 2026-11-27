@@ -10,6 +10,7 @@ import http "../../../lib/odnet/odnetlib"
 @(private)
 Mock_Capture :: struct {
 	calls:       int,
+	should_fail: bool,
 	last_chan:   Delivery_Channel,
 	last_dest:   string,
 	last_code:   [6]u8,
@@ -37,11 +38,48 @@ mock_otp_sender :: proc(
 	copy(mock_capture.last_code[:], code)
 	mock_capture.last_name = name
 	mock_capture.last_comp = company
-	return true
+	return !mock_capture.should_fail
 }
 
 @(private)
 mock_owner_notifier :: proc(name, company, contact: string) {}
+
+@(private)
+setup_http_test :: proc(
+	s: ^http.Server,
+	store: ^Contact_Store,
+	sender: Otp_Sender_Proc = mock_otp_sender,
+	notifier: Owner_Notify_Proc = mock_owner_notifier,
+) {
+	mock_capture = {}
+	http.server_init(s)
+	store_init(store, context.allocator, sender, notifier)
+	active_store = store
+	register_routes(s)
+}
+
+@(private)
+teardown_http_test :: proc(store: ^Contact_Store) {
+	active_store = nil
+	store_destroy(store)
+}
+
+@(private)
+dispatch_post :: proc(s: ^http.Server, path: string, body: string) -> http.Response {
+	// Clone onto context.allocator so handler's free_all(context.temp_allocator) does not clobber req.body.
+	req_body := strings.clone(body, context.allocator)
+	defer delete(req_body, context.allocator)
+	req := http.Request{
+		method = .POST,
+		uri    = path,
+		path   = path,
+		body   = transmute([]u8)req_body,
+	}
+	res: http.Response
+	http.response_init(&res)
+	http.router_dispatch(&s.router, &req, &res)
+	return res
+}
 
 @(test)
 test_normalize_contact :: proc(t: ^testing.T) {
@@ -56,6 +94,16 @@ test_normalize_contact :: proc(t: ^testing.T) {
 	testing.expect(t, pok, "Valid phone should normalize")
 	testing.expect_value(t, pch, Delivery_Channel.SMS)
 	testing.expect_value(t, pnorm, "+9607771234")
+
+	local_norm, local_ch, local_ok := normalize_contact("7771234")
+	testing.expect(t, local_ok, "7-digit local phone should normalize")
+	testing.expect_value(t, local_ch, Delivery_Channel.SMS)
+	testing.expect_value(t, local_norm, "+9607771234")
+
+	local_sep_norm, local_sep_ch, local_sep_ok := normalize_contact(" 777-1234 ")
+	testing.expect(t, local_sep_ok, "7-digit local phone with separators should normalize")
+	testing.expect_value(t, local_sep_ch, Delivery_Channel.SMS)
+	testing.expect_value(t, local_sep_norm, "+9607771234")
 
 	_, _, bad_email := normalize_contact("elena@")
 	testing.expect(t, !bad_email, "Incomplete email should fail")
@@ -113,10 +161,12 @@ test_contact_six_state_flow :: proc(t: ^testing.T) {
 	testing.expect_value(t, mock_capture.calls, 2)
 
 	// State 05: incorrect OTP preserves entered digits
-	wrong_code := "000000" if string(mock_capture.last_code[:]) != "000000" else "999999"
+	wrong_code := "654321" if string(mock_capture.last_code[:]) != "654321" else "123456"
 	vm_wrong := verify_otp(&store, "elena@soneva.com", wrong_code, time.time_add(base_time, 40 * time.Second))
 	testing.expect_value(t, vm_wrong.state, Contact_State.Otp_Incorrect)
-	testing.expect_value(t, vm_wrong.digits[0], wrong_code[0:1])
+	for i in 0 ..< 6 {
+		testing.expect_value(t, vm_wrong.digits[i], wrong_code[i:i + 1])
+	}
 
 	// State 06: correct OTP confirms
 	vm_ok := verify_otp(
@@ -146,38 +196,18 @@ test_contact_six_state_flow :: proc(t: ^testing.T) {
 test_contact_http_xss_escaping :: proc(t: ^testing.T) {
 	sync.guard(&http_test_mu)
 	defer free_all(context.temp_allocator)
-	mock_capture = {}
 
 	s: http.Server
-	http.server_init(&s)
-	store_init(&default_store, context.allocator, mock_otp_sender, mock_owner_notifier)
-	store_initialized = true
-	defer {
-		if store_initialized {
-			store_destroy(&default_store)
-			store_initialized = false
-		}
-	}
-
-	register_routes(&s)
+	store: Contact_Store
+	setup_http_test(&s, &store)
+	defer teardown_http_test(&store)
 
 	token := issue_contact_token(context.temp_allocator)
-	body_str := fmt.aprintf(
+	body_str := fmt.tprintf(
 		"name=%%3Cscript%%3Ealert(1)%%3C%%2Fscript%%3E&company=Aman&contact=%%2B9607778889&token=%s",
 		token,
-		allocator = context.allocator,
 	)
-	defer delete(body_str, context.allocator)
-	req := http.Request{
-		method = .POST,
-		uri    = "/contact/request",
-		path   = "/contact/request",
-		body   = transmute([]u8)body_str,
-	}
-	res: http.Response
-	http.response_init(&res)
-
-	http.router_dispatch(&s.router, &req, &res)
+	res := dispatch_post(&s, "/contact/request", body_str)
 	testing.expect_value(t, res.status, http.Status_Code.OK)
 
 	html_out := string(res.body)
@@ -189,44 +219,33 @@ test_contact_http_xss_escaping :: proc(t: ^testing.T) {
 test_contact_http_forbidden_without_valid_token :: proc(t: ^testing.T) {
 	sync.guard(&http_test_mu)
 	defer free_all(context.temp_allocator)
-	mock_capture = {}
 
 	s: http.Server
-	http.server_init(&s)
-	store_init(&default_store, context.allocator, mock_otp_sender, mock_owner_notifier)
-	store_initialized = true
-	defer {
-		if store_initialized {
-			store_destroy(&default_store)
-			store_initialized = false
-		}
+	store: Contact_Store
+	setup_http_test(&s, &store)
+	defer teardown_http_test(&store)
+
+	endpoints := []string{
+		"/contact/request",
+		"/contact/verify",
+		"/contact/resend",
+		"/contact/reset",
 	}
 
-	register_routes(&s)
+	for path in endpoints {
+		res_missing := dispatch_post(&s, path, "name=Elena&company=Soneva&contact=elena%40soneva.com")
+		testing.expect_value(t, res_missing.status, http.Status_Code.Forbidden)
+		html_missing := string(res_missing.body)
+		testing.expect(t, strings.contains(html_missing, `action="/contact/request"`), "403 should render recovery contact form")
+		testing.expect(t, strings.contains(html_missing, "Session Expired"), "403 should render Session Expired banner")
+		testing.expect(t, strings.contains(html_missing, `name="token"`), "403 should include a fresh token")
 
-	missing_body := "name=Elena&company=Soneva&contact=elena%40soneva.com"
-	req_missing := http.Request{
-		method = .POST,
-		uri    = "/contact/request",
-		path   = "/contact/request",
-		body   = transmute([]u8)missing_body,
+		res_tampered := dispatch_post(&s, path, "name=Elena&company=Soneva&contact=elena%40soneva.com&token=tampered.invalid")
+		testing.expect_value(t, res_tampered.status, http.Status_Code.Forbidden)
+		html_tampered := string(res_tampered.body)
+		testing.expect(t, strings.contains(html_tampered, `action="/contact/request"`), "Tampered 403 should render recovery contact form")
+		testing.expect(t, strings.contains(html_tampered, "Session Expired"), "Tampered 403 should render Session Expired banner")
 	}
-	res_missing: http.Response
-	http.response_init(&res_missing)
-	http.router_dispatch(&s.router, &req_missing, &res_missing)
-	testing.expect_value(t, res_missing.status, http.Status_Code.Forbidden)
-
-	tampered_body := "name=Elena&company=Soneva&contact=elena%40soneva.com&token=tampered.invalid"
-	req_tampered := http.Request{
-		method = .POST,
-		uri    = "/contact/request",
-		path   = "/contact/request",
-		body   = transmute([]u8)tampered_body,
-	}
-	res_tampered: http.Response
-	http.response_init(&res_tampered)
-	http.router_dispatch(&s.router, &req_tampered, &res_tampered)
-	testing.expect_value(t, res_tampered.status, http.Status_Code.Forbidden)
 	testing.expect_value(t, mock_capture.calls, 0)
 }
 
@@ -347,82 +366,34 @@ test_contact_resend_respects_daily_limit :: proc(t: ^testing.T) {
 test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
 	sync.guard(&http_test_mu)
 	defer free_all(context.temp_allocator)
-	mock_capture = {}
 
 	s: http.Server
-	http.server_init(&s)
-	store_init(&default_store, context.allocator, mock_otp_sender, mock_owner_notifier)
-	store_initialized = true
-	defer {
-		if store_initialized {
-			store_destroy(&default_store)
-			store_initialized = false
-		}
-	}
-
-	register_routes(&s)
-
-	token := issue_contact_token(context.allocator)
-	defer delete(token, context.allocator)
+	store: Contact_Store
+	setup_http_test(&s, &store)
+	defer teardown_http_test(&store)
 
 	// 1. POST /contact/request
-	req_body := fmt.aprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s", token, allocator = context.allocator)
-	defer delete(req_body, context.allocator)
-	req := http.Request{
-		method = .POST,
-		uri    = "/contact/request",
-		path   = "/contact/request",
-		body   = transmute([]u8)req_body,
-	}
-	res: http.Response
-	http.response_init(&res)
-	http.router_dispatch(&s.router, &req, &res)
+	req_body := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s", issue_contact_token(context.temp_allocator))
+	res := dispatch_post(&s, "/contact/request", req_body)
 	testing.expect_value(t, res.status, http.Status_Code.OK)
 	testing.expect_value(t, mock_capture.calls, 1)
 
 	// 2. POST /contact/resend (within cooldown -> Otp_Already_Sent HTML)
-	resend_body := fmt.aprintf("contact=elena%%40soneva.com&token=%s", token, allocator = context.allocator)
-	defer delete(resend_body, context.allocator)
-	req_resend := http.Request{
-		method = .POST,
-		uri    = "/contact/resend",
-		path   = "/contact/resend",
-		body   = transmute([]u8)resend_body,
-	}
-	res_resend: http.Response
-	http.response_init(&res_resend)
-	http.router_dispatch(&s.router, &req_resend, &res_resend)
+	resend_body := fmt.tprintf("contact=elena%%40soneva.com&token=%s", issue_contact_token(context.temp_allocator))
+	res_resend := dispatch_post(&s, "/contact/resend", resend_body)
 	testing.expect_value(t, res_resend.status, http.Status_Code.OK)
 	testing.expect(t, strings.contains(string(res_resend.body), "Code Already Sent"), "Resend within cooldown should render Code Already Sent")
 
 	// 3. POST /contact/verify
-	verify_body := fmt.aprintf("contact=elena%%40soneva.com&code=%s&token=%s", string(mock_capture.last_code[:]), token, allocator = context.allocator)
-	defer delete(verify_body, context.allocator)
-	req_verify := http.Request{
-		method = .POST,
-		uri    = "/contact/verify",
-		path   = "/contact/verify",
-		body   = transmute([]u8)verify_body,
-	}
-	res_verify: http.Response
-	http.response_init(&res_verify)
-	http.router_dispatch(&s.router, &req_verify, &res_verify)
+	verify_body := fmt.tprintf("contact=elena%%40soneva.com&code=%s&token=%s", string(mock_capture.last_code[:]), issue_contact_token(context.temp_allocator))
+	res_verify := dispatch_post(&s, "/contact/verify", verify_body)
 	testing.expect_value(t, res_verify.status, http.Status_Code.OK)
 	testing.expect(t, strings.contains(string(res_verify.body), "Speak Soon."), "Valid verify should render Confirmed state")
-	testing.expect_value(t, len(default_store.confirmed), 1)
+	testing.expect_value(t, len(store.confirmed), 1)
 
 	// 4. POST /contact/reset
-	reset_body := fmt.aprintf("token=%s", token, allocator = context.allocator)
-	defer delete(reset_body, context.allocator)
-	req_reset := http.Request{
-		method = .POST,
-		uri    = "/contact/reset",
-		path   = "/contact/reset",
-		body   = transmute([]u8)reset_body,
-	}
-	res_reset: http.Response
-	http.response_init(&res_reset)
-	http.router_dispatch(&s.router, &req_reset, &res_reset)
+	reset_body := fmt.tprintf("token=%s", issue_contact_token(context.temp_allocator))
+	res_reset := dispatch_post(&s, "/contact/reset", reset_body)
 	testing.expect_value(t, res_reset.status, http.Status_Code.OK)
 	testing.expect(t, strings.contains(string(res_reset.body), `action="/contact/request"`), "Reset should render default contact form")
 }
@@ -591,4 +562,100 @@ test_contact_resend_resets_attempts_and_rolls_back_on_failure :: proc(t: ^testin
 	testing.expect(t, !vm_ok_resend.has_error, "Successful resend should not flag error")
 	testing.expect_value(t, store.challenges["elena@soneva.com"].failed_attempts, 0)
 	testing.expect_value(t, get_daily_count(&store, "elena@soneva.com", day_stamp_from_time(base_time)), 2)
+}
+
+@(test)
+test_contact_http_split_digits_and_trimmed_code :: proc(t: ^testing.T) {
+	sync.guard(&http_test_mu)
+	defer free_all(context.temp_allocator)
+
+	s: http.Server
+	store: Contact_Store
+	setup_http_test(&s, &store)
+	defer teardown_http_test(&store)
+
+	// 1. Split-digit d0..d5 submission (with whitespace-only code=)
+	req1 := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s", issue_contact_token(context.temp_allocator))
+	res1 := dispatch_post(&s, "/contact/request", req1)
+	testing.expect_value(t, res1.status, http.Status_Code.OK)
+
+	c := string(mock_capture.last_code[:])
+	split_body := fmt.tprintf(
+		"contact=elena%%40soneva.com&code=%%20%%20&d0=%c&d1=%c&d2=%c&d3=%c&d4=%c&d5=%c&token=%s",
+		c[0], c[1], c[2], c[3], c[4], c[5], issue_contact_token(context.temp_allocator),
+	)
+	res_split := dispatch_post(&s, "/contact/verify", split_body)
+	testing.expect_value(t, res_split.status, http.Status_Code.OK)
+	testing.expect(t, strings.contains(string(res_split.body), "Speak Soon."), "Split d0..d5 digits should verify OTP")
+	testing.expect_value(t, len(store.confirmed), 1)
+
+	// 2. Single-field code with surrounding whitespace
+	req2 := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=7771234&token=%s", issue_contact_token(context.temp_allocator))
+	res2 := dispatch_post(&s, "/contact/request", req2)
+	testing.expect_value(t, res2.status, http.Status_Code.OK)
+	testing.expect_value(t, mock_capture.last_dest, "+9607771234")
+
+	trimmed_body := fmt.tprintf("contact=7771234&code=%%20%s%%20&token=%s", string(mock_capture.last_code[:]), issue_contact_token(context.temp_allocator))
+	res_trimmed := dispatch_post(&s, "/contact/verify", trimmed_body)
+	testing.expect_value(t, res_trimmed.status, http.Status_Code.OK)
+	testing.expect(t, strings.contains(string(res_trimmed.body), "Speak Soon."), "Whitespace-padded code should be trimmed and verified")
+	testing.expect_value(t, len(store.confirmed), 2)
+}
+
+@(test)
+test_contact_sender_failure_rollbacks :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
+	store: Contact_Store
+	store_init(&store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	defer store_destroy(&store)
+
+	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
+	today := day_stamp_from_time(base_time)
+
+	// 1. submit_contact_request rollback when sender fails
+	mock_capture.should_fail = true
+	vm_req_fail := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", base_time)
+	testing.expect_value(t, vm_req_fail.state, Contact_State.Default)
+	testing.expect(t, vm_req_fail.has_error, "Failed delivery should flag error")
+	testing.expect_value(t, vm_req_fail.stamp_label, "Delivery Failed")
+	testing.expect(t, !("elena@soneva.com" in store.challenges), "Failed submit should remove challenge")
+	testing.expect_value(t, get_daily_count(&store, "elena@soneva.com", today), 0)
+
+	// 2. Subsequent submit succeeds, then resend_otp fails and rolls back cooldown & daily count
+	mock_capture.should_fail = false
+	vm_req_ok := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", base_time)
+	testing.expect_value(t, vm_req_ok.state, Contact_State.Otp_Verification)
+	testing.expect_value(t, get_daily_count(&store, "elena@soneva.com", today), 1)
+	original_code := strings.clone(string(mock_capture.last_code[:]), context.temp_allocator)
+
+	resend_time := time.time_add(base_time, RESEND_COOLDOWN + 5 * time.Second)
+	mock_capture.should_fail = true
+	vm_resend_fail := resend_otp(&store, "elena@soneva.com", resend_time)
+	testing.expect_value(t, vm_resend_fail.state, Contact_State.Otp_Verification)
+	testing.expect(t, vm_resend_fail.has_error, "Failed resend should flag error")
+	testing.expect_value(t, vm_resend_fail.stamp_label, "Delivery Failed")
+	testing.expect_value(t, get_daily_count(&store, "elena@soneva.com", today), 1)
+
+	// Original OTP code must still be active and verify
+	vm_verify_orig := verify_otp(&store, "elena@soneva.com", original_code, time.time_add(resend_time, 1 * time.Second))
+	testing.expect_value(t, vm_verify_orig.state, Contact_State.Confirmed)
+
+	// 3. Verify resend cooldown itself is rolled back so immediate retry succeeds
+	t2 := time.time_add(base_time, 1 * time.Hour)
+	mock_capture.should_fail = false
+	vm_req2 := submit_contact_request(&store, "Marcus Chen", "Aman", "marcus@aman.com", t2)
+	testing.expect_value(t, vm_req2.state, Contact_State.Otp_Verification)
+
+	t2_resend := time.time_add(t2, RESEND_COOLDOWN + 1 * time.Second)
+	mock_capture.should_fail = true
+	vm_resend2_fail := resend_otp(&store, "marcus@aman.com", t2_resend)
+	testing.expect_value(t, vm_resend2_fail.stamp_label, "Delivery Failed")
+
+	mock_capture.should_fail = false
+	vm_resend2_retry := resend_otp(&store, "marcus@aman.com", t2_resend)
+	testing.expect_value(t, vm_resend2_retry.state, Contact_State.Otp_Verification)
+	testing.expect(t, !vm_resend2_retry.has_error, "Rolled-back cooldown should allow immediate retry")
+	testing.expect_value(t, get_daily_count(&store, "marcus@aman.com", today), 2)
 }
