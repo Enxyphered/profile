@@ -2,7 +2,11 @@ package config
 
 import "core:os"
 import "core:strings"
+import "core:sync"
 import "core:testing"
+
+@(private)
+env_test_mu: sync.Mutex
 
 @(test)
 test_parse_env_value_unquoted_hash :: proc(t: ^testing.T) {
@@ -25,6 +29,7 @@ test_parse_env_value_quotes_and_escapes :: proc(t: ^testing.T) {
 
 @(test)
 test_load_preserves_caller_temp_allocations :: proc(t: ^testing.T) {
+	sync.guard(&env_test_mu)
 	caller_temp := strings.clone("caller-temp-value", context.temp_allocator)
 	cfg := load("nonexistent-env-file-for-test.env")
 	defer destroy(&cfg)
@@ -35,6 +40,7 @@ test_load_preserves_caller_temp_allocations :: proc(t: ^testing.T) {
 
 @(test)
 test_load_export_prefix_and_env_file :: proc(t: ^testing.T) {
+	sync.guard(&env_test_mu)
 	tmp_dir, tmp_err := os.temp_dir(context.temp_allocator)
 	testing.expect(t, tmp_err == nil, "expected temp_dir to succeed")
 	env_path := strings.concatenate({tmp_dir, "/odnet_config_test.env"}, context.temp_allocator)
@@ -62,6 +68,7 @@ test_load_export_prefix_and_env_file :: proc(t: ^testing.T) {
 
 @(test)
 test_load_trims_env_port_and_destroy_clears :: proc(t: ^testing.T) {
+	sync.guard(&env_test_mu)
 	prev_port, had_port := os.lookup_env("PORT", context.temp_allocator)
 	os.set_env("PORT", "  7070 \t ")
 	defer {
