@@ -6,6 +6,7 @@
       <li><a href="#sec-profile" class="is-active">Profile</a></li>
       <li><a href="#sec-craft">Hospitality</a></li>
       <li><a href="#sec-engineering">Engineering</a></li>
+      <li><a href="#sec-archive">Archive</a></li>
       <li><a href="#sec-timeline">Timeline</a></li>
       <li><a href="#sec-recognition">Recognition</a></li>
       <li><a href="#sec-resorts">Resorts</a></li>
@@ -286,9 +287,152 @@
       </div>
     </section>
 
+    <!-- Archive (odhtml Colophon Bento + Grouped Accordion) -->
+    <section id="sec-archive" class="archive" aria-labelledby="archive-heading">
+      <div class="section-header">
+        <div class="section-eyebrow">
+          <span class="section-eyebrow__num">03</span>
+          <span class="section-eyebrow__rule" aria-hidden="true"></span>
+          <span class="section-eyebrow__label">My Work</span>
+        </div>
+      </div>
+
+      <div class="archive__matrix">
+        <article class="archive__cell archive__cell--hero">
+          <div class="archive__hero-body">
+            <h2 id="archive-heading" class="archive__headline">
+              This page is powered by <em>.odhtml</em>—a transpiled templating language I created.
+            </h2>
+            <p class="archive__subcopy">
+              Written as typed, declarative HTML fragments and compiled ahead-of-time into native Odin procedures—zero reflection, zero heap churn.
+            </p>
+          </div>
+        </article>
+
+        <aside class="archive__cell archive__cell--accordion" aria-label="odhtml technical notes">
+          <div class="archive__acc-list">
+            <details class="archive__item" name="archive-odhtml-acc" open>
+              <summary class="archive__trigger">
+                <span class="archive__trigger-label">
+                  <span class="archive__acc-num">01</span>
+                  <span class="archive__question">What is .odhtml?</span>
+                </span>
+                <span class="archive__indicator" aria-hidden="true"></span>
+              </summary>
+              <div class="archive__panel">
+                <p class="archive__answer">
+                  <code class="archive__inline-code">.odhtml</code> is a custom transpiled templating language created by me. It pairs semantic HTML5 with typed <code class="archive__inline-code">&#64;props(...)</code> declarations.
+                </p>
+              </div>
+            </details>
+
+            <details class="archive__item" name="archive-odhtml-acc">
+              <summary class="archive__trigger">
+                <span class="archive__trigger-label">
+                  <span class="archive__acc-num">02</span>
+                  <span class="archive__question">How does it work?</span>
+                </span>
+                <span class="archive__indicator" aria-hidden="true"></span>
+              </summary>
+              <div class="archive__panel">
+                <p class="archive__answer">
+                  At build time, <code class="archive__inline-code">odnetgen</code> discovers templates and emits type-safe Odin procedures into an Odin file, similar to Go <code class="archive__inline-code">templ</code>.
+                </p>
+              </div>
+            </details>
+
+            <details class="archive__item" name="archive-odhtml-acc">
+              <summary class="archive__trigger">
+                <span class="archive__trigger-label">
+                  <span class="archive__acc-num">03</span>
+                  <span class="archive__question">Why build a custom language?</span>
+                </span>
+                <span class="archive__indicator" aria-hidden="true"></span>
+              </summary>
+              <div class="archive__panel">
+                <p class="archive__answer">
+                  For the challenge. Also Go is a garbage-collected language. I just had to create a better solution in a memory-managed language.
+                </p>
+              </div>
+            </details>
+          </div>
+        </aside>
+
+        <article class="archive__cell archive__cell--specimen">
+          <div class="archive__meta">
+            <span class="archive__index">04 / EXAMPLE</span>
+            <span class="archive__file">badge.odhtml</span>
+          </div>
+          <pre class="archive__code"><code><span class="archive__tok-dir">&#64;props</span>(<span class="archive__tok-prop">label</span>: <span class="archive__tok-type">string</span>)
+
+&lt;<span class="archive__tok-tag">span</span> <span class="archive__tok-attr">class</span>=<span class="archive__tok-str">"tag"</span>&gt;
+  <span class="archive__tok-expr">&#123;label&#125;</span>
+&lt;/<span class="archive__tok-tag">span</span>&gt;</code></pre>
+        </article>
+
+        <article class="archive__cell archive__cell--pipeline">
+          <div class="archive__meta">
+            <span class="archive__index">05 / ARCHITECTURE</span>
+          </div>
+          <ol class="archive__pipeline" aria-label="Build pipeline from odhtml to executable">
+            <li class="archive__step">
+              <span class="archive__step-name">odhtml</span>
+              <span class="archive__step-role">templates</span>
+            </li>
+            <li class="archive__arrow" aria-hidden="true">-&gt;</li>
+            <li class="archive__step">
+              <span class="archive__step-name">odnetgen</span>
+              <span class="archive__step-role">transpiler</span>
+            </li>
+            <li class="archive__arrow" aria-hidden="true">-&gt;</li>
+            <li class="archive__step">
+              <span class="archive__step-name">odnetlib</span>
+              <span class="archive__step-role">http engine</span>
+            </li>
+            <li class="archive__arrow" aria-hidden="true">-&gt;</li>
+            <li class="archive__step archive__step--out">
+              <span class="archive__step-name">app.exe</span>
+              <span class="archive__step-role">binary</span>
+            </li>
+          </ol>
+          <p class="archive__pipeline-note">Win &amp; Linux hyper optimized multi threaded server for maximum throughput.</p>
+        </article>
+
+        <div class="archive__cell archive__cell--cta">
+          <a
+            class="archive__cta"
+            href="https://github.com/Enxyphered/profile"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <div class="archive__meta archive__meta--cta">
+              <span class="archive__index">06 / SOURCE CODE</span>
+              <span class="archive__cta-arrow" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                  <path d="M0 0h24v24H0z" fill="none" />
+                  <path fill="currentColor" transform="rotate(-90 12 12)" d="M21.38 2.08a.99.99 0 0 0-1.09.22l-18 17.99c-.29.29-.37.72-.22 1.09s.52.62.92.62h18c.55 0 1-.45 1-1V3c0-.4-.24-.77-.62-.92Z" />
+                </svg>
+              </span>
+            </div>
+            <div class="archive__cta-body">
+              <div class="archive__cta-text">
+                <span class="archive__cta-kicker">SOURCE CODE</span>
+                <span class="archive__cta-link">github.com/Enxyphered/profile</span>
+              </div>
+              <span class="archive__cta-pill">PUBLIC REPO</span>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
     <section id="sec-timeline" class="timeline" aria-label="Career Progression">
       <div class="section-header">
-        <span class="section-kicker">Career Progression</span>
+        <div class="section-eyebrow">
+          <span class="section-eyebrow__num">04</span>
+          <span class="section-eyebrow__rule" aria-hidden="true"></span>
+          <span class="section-eyebrow__label">Career Progression</span>
+        </div>
         <span class="section-header__meta">2017 — now</span>
       </div>
 
@@ -314,7 +458,11 @@
 
     <!-- Quiet Recognition -->
     <section id="sec-recognition" class="recognition" aria-label="Quiet Recognition">
-      <span class="section-kicker">Quiet Recognition</span>
+      <div class="section-eyebrow">
+        <span class="section-eyebrow__num">05</span>
+        <span class="section-eyebrow__rule" aria-hidden="true"></span>
+        <span class="section-eyebrow__label">Quiet Recognition</span>
+      </div>
 
       <div class="recognition__grid">
         <div>
@@ -333,7 +481,11 @@
     <!-- Edge-Masked Dual Drift (Resorts & Clients Logos) -->
     <section id="sec-resorts" class="clients" aria-label="Selected Resorts and Clients">
       <div class="section-header">
-        <span class="section-kicker">Selected Resorts &amp; Clients</span>
+        <div class="section-eyebrow">
+          <span class="section-eyebrow__num">06</span>
+          <span class="section-eyebrow__rule" aria-hidden="true"></span>
+          <span class="section-eyebrow__label">Selected Resorts &amp; Clients</span>
+        </div>
       </div>
 
       <div class="ribbon ribbon--logos">

@@ -3,7 +3,11 @@
   vm: Contact_View_Model,
   token: string
 )
-<span class="section-kicker">Reach Out</span>
+<div class="section-eyebrow">
+  <span class="section-eyebrow__num">07</span>
+  <span class="section-eyebrow__rule" aria-hidden="true"></span>
+  <span class="section-eyebrow__label">Reach Out</span>
+</div>
 
 @if (vm.state == .Default) {
 <form method="post" action="/contact/request" data-contact-form="request">
