@@ -1,6 +1,9 @@
 package config
 
+import "base:runtime"
+import "core:fmt"
 import "core:log"
+import "core:mem"
 import "core:os"
 import "core:strconv"
 import "core:strings"
@@ -23,11 +26,53 @@ App_Config :: struct {
 }
 
 @(private)
-set_cloned_string :: proc(dst: ^string, value: string) {
-	if len(dst^) > 0 {
-		delete(dst^)
+zero_and_delete_string :: proc(s: ^string) {
+	if len(s^) > 0 {
+		mem.zero(raw_data(s^), len(s^))
+		delete(s^)
+		s^ = ""
 	}
+}
+
+@(private)
+set_cloned_string :: proc(dst: ^string, value: string) {
+	zero_and_delete_string(dst)
 	dst^ = len(value) > 0 ? strings.clone(value) : ""
+}
+
+@(private)
+is_ascii_space :: proc(b: byte) -> bool {
+	return b == ' ' || b == '\t' || b == '\r' || b == '\n' || b == '\v' || b == '\f'
+}
+
+@(private)
+parse_double_quoted_env_value :: proc(val: string) -> (string, bool) {
+	b := strings.builder_make(context.temp_allocator)
+	i := 1
+	for i < len(val) {
+		ch := val[i]
+		if ch == '\\' && i + 1 < len(val) {
+			next := val[i + 1]
+			if next == '"' || next == '\\' {
+				strings.write_byte(&b, next)
+			} else {
+				strings.write_byte(&b, '\\')
+				strings.write_byte(&b, next)
+			}
+			i += 2
+			continue
+		}
+		if ch == '"' {
+			after := strings.trim_space(val[i + 1:])
+			if len(after) == 0 || after[0] == '#' {
+				return strings.to_string(b), true
+			}
+			return "", false
+		}
+		strings.write_byte(&b, ch)
+		i += 1
+	}
+	return "", false
 }
 
 @(private)
@@ -37,9 +82,12 @@ parse_env_value :: proc(raw: string) -> string {
 		return ""
 	}
 
-	if val[0] == '"' || val[0] == '\'' {
-		quote := val[0]
-		if rel_idx := strings.index_byte(val[1:], quote); rel_idx >= 0 {
+	if val[0] == '"' {
+		if parsed, ok := parse_double_quoted_env_value(val); ok {
+			return parsed
+		}
+	} else if val[0] == '\'' {
+		if rel_idx := strings.index_byte(val[1:], '\''); rel_idx >= 0 {
 			close_idx := 1 + rel_idx
 			after := strings.trim_space(val[close_idx + 1:])
 			if len(after) == 0 || after[0] == '#' {
@@ -48,8 +96,11 @@ parse_env_value :: proc(raw: string) -> string {
 		}
 	}
 
-	if hash_idx := strings.index_byte(val, '#'); hash_idx >= 0 {
-		val = strings.trim_space(val[:hash_idx])
+	for i := 1; i < len(val); i += 1 {
+		if val[i] == '#' && is_ascii_space(val[i - 1]) {
+			val = strings.trim_space(val[:i])
+			break
+		}
 	}
 	return val
 }
@@ -58,7 +109,8 @@ parse_env_value :: proc(raw: string) -> string {
 apply_key_value :: proc(app_config: ^App_Config, key, value: string) {
 	switch key {
 	case "PORT":
-		if port, ok := strconv.parse_int(value); ok && 1 <= port && port <= 65535 {
+		trimmed_port := strings.trim_space(value)
+		if port, ok := strconv.parse_int(trimmed_port); ok && 1 <= port && port <= 65535 {
 			app_config.port = port
 		} else {
 			log.warnf("config: invalid PORT %q (expected 1..65535); keeping %d", value, app_config.port)
@@ -100,15 +152,12 @@ destroy :: proc(cfg: ^App_Config) {
 		&cfg.mailer.owner_phone,
 	}
 	for field in fields {
-		if len(field^) > 0 {
-			delete(field^)
-			field^ = ""
-		}
+		zero_and_delete_string(field)
 	}
 }
 
 load :: proc(path := ".env") -> App_Config {
-	defer free_all(context.temp_allocator)
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 
 	app_config := App_Config{
 		port = 8080,
@@ -123,6 +172,9 @@ load :: proc(path := ".env") -> App_Config {
 			if len(trimmed) == 0 || strings.has_prefix(trimmed, "#") {
 				continue
 			}
+			if strings.has_prefix(trimmed, "export") && len(trimmed) > len("export") && is_ascii_space(trimmed[len("export")]) {
+				trimmed = strings.trim_space(trimmed[len("export"):])
+			}
 			equals_index := strings.index_byte(trimmed, '=')
 			if equals_index <= 0 {
 				continue
@@ -131,6 +183,8 @@ load :: proc(path := ".env") -> App_Config {
 			value := parse_env_value(trimmed[equals_index + 1:])
 			apply_key_value(&app_config, key, value)
 		}
+	} else if err != .Not_Exist {
+		fmt.eprintfln("config: warning: failed to read %q: %v", path, err)
 	}
 
 	env_keys := [?]string{
