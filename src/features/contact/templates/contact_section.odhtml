@@ -63,7 +63,7 @@
   <p class="status-banner__message--error">{ui.escape_html(vm.stamp_msg)}</p>
 </div>
 }
-@if (vm.state == .Otp_Incorrect) {
+@if (vm.state == .Otp_Incorrect || (vm.state == .Otp_Verification && vm.has_error)) {
 <div class="status-banner" role="alert">
   <span class="status-banner__badge status-banner__badge--error">{ui.escape_html(vm.stamp_label)}</span>
   <div class="status-banner__divider"></div>

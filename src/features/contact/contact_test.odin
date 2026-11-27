@@ -659,3 +659,43 @@ test_contact_sender_failure_rollbacks :: proc(t: ^testing.T) {
 	testing.expect(t, !vm_resend2_retry.has_error, "Rolled-back cooldown should allow immediate retry")
 	testing.expect_value(t, get_daily_count(&store, "marcus@aman.com", today), 2)
 }
+
+@(test)
+test_contact_resend_delivery_failure_renders_error_banner :: proc(t: ^testing.T) {
+	sync.guard(&http_test_mu)
+	defer free_all(context.temp_allocator)
+	mock_sender_should_fail = false
+
+	s: http.Server
+	store: Contact_Store
+	setup_http_test(&s, &store, failing_toggle_sender, mock_owner_notifier)
+	defer teardown_http_test(&store)
+
+	// 1. Submit initial contact request (succeeds)
+	req_body := fmt.tprintf(
+		"name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s",
+		issue_contact_token(context.temp_allocator),
+	)
+	res_req := dispatch_post(&s, "/contact/request", req_body)
+	testing.expect_value(t, res_req.status, http.Status_Code.OK)
+
+	// Expire resend cooldown so /contact/resend attempts delivery
+	if ch, ok := &store.challenges["elena@soneva.com"]; ok {
+		ch.resend_cooldown_until = time.time_add(time.now(), -time.Second)
+	}
+
+	// 2. Resend with failing sender -> renders Otp_Verification with Delivery Failed banner
+	mock_sender_should_fail = true
+	resend_body := fmt.tprintf(
+		"contact=elena%%40soneva.com&token=%s",
+		issue_contact_token(context.temp_allocator),
+	)
+	res_resend := dispatch_post(&s, "/contact/resend", resend_body)
+	testing.expect_value(t, res_resend.status, http.Status_Code.OK)
+
+	html_out := string(res_resend.body)
+	testing.expect(t, strings.contains(html_out, `role="alert"`), "Resend delivery failure should render alert banner")
+	testing.expect(t, strings.contains(html_out, "Delivery Failed"), "Resend delivery failure should render Delivery Failed badge")
+	testing.expect(t, strings.contains(html_out, "status-banner__badge--error"), "Resend delivery failure should render error badge")
+	testing.expect(t, strings.contains(html_out, "couldn&#39;t send a new verification code"), "Resend delivery failure should render escaped error message")
+}
