@@ -62,6 +62,10 @@ test_normalize_contact :: proc(t: ^testing.T) {
 
 	_, _, bad_phone := normalize_contact("123")
 	testing.expect(t, !bad_phone, "Short phone should fail")
+
+	overlong := strings.repeat("a", MAX_CONTACT_LEN + 1, context.temp_allocator)
+	_, _, bad_len := normalize_contact(overlong)
+	testing.expect(t, !bad_len, "Contact exceeding MAX_CONTACT_LEN should fail")
 }
 
 @(test)
@@ -477,4 +481,114 @@ test_contact_store_confirmed_bounds_and_daily_decrement :: proc(t: ^testing.T) {
 	decrement_daily_count(&store, "test@example.com", today)
 	testing.expect_value(t, get_daily_count(&store, "test@example.com", today), 0)
 	testing.expect_value(t, len(store.daily_counts), 0)
+}
+
+@(private, thread_local)
+mock_sender_should_fail: bool
+
+@(private)
+failing_toggle_sender :: proc(
+	channel: Delivery_Channel,
+	destination: string,
+	code: string,
+	name: string,
+	company: string,
+) -> bool {
+	if mock_sender_should_fail {
+		return false
+	}
+	return mock_otp_sender(channel, destination, code, name, company)
+}
+
+@(test)
+test_contact_no_pii_disclosure_before_confirmation :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
+	store: Contact_Store
+	store_init(&store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	defer store_destroy(&store)
+
+	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
+	vm_req := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", base_time)
+	testing.expect_value(t, vm_req.state, Contact_State.Otp_Verification)
+
+	// Duplicate submit by another caller must return caller's name/company, not stored PII
+	vm_dup := submit_contact_request(&store, "Other Person", "Other Co", "elena@soneva.com", time.time_add(base_time, 5 * time.Second))
+	testing.expect_value(t, vm_dup.state, Contact_State.Otp_Already_Sent)
+	testing.expect_value(t, vm_dup.name, "Other Person")
+	testing.expect_value(t, vm_dup.company, "Other Co")
+
+	// Early resend must not leak stored name/company
+	vm_early := resend_otp(&store, "elena@soneva.com", time.time_add(base_time, 10 * time.Second))
+	testing.expect_value(t, vm_early.state, Contact_State.Otp_Already_Sent)
+	testing.expect_value(t, vm_early.name, "")
+	testing.expect_value(t, vm_early.company, "")
+
+	// Valid resend must not leak stored name/company
+	vm_resend := resend_otp(&store, "elena@soneva.com", time.time_add(base_time, RESEND_COOLDOWN + time.Second))
+	testing.expect_value(t, vm_resend.state, Contact_State.Otp_Verification)
+	testing.expect_value(t, vm_resend.name, "")
+	testing.expect_value(t, vm_resend.company, "")
+
+	// Rate-limited resend must not leak stored name/company
+	vm_limit := resend_otp(&store, "elena@soneva.com", time.time_add(base_time, 2 * RESEND_COOLDOWN + 2 * time.Second))
+	testing.expect_value(t, vm_limit.state, Contact_State.Rate_Limit_Error)
+	testing.expect_value(t, vm_limit.name, "")
+	testing.expect_value(t, vm_limit.company, "")
+
+	// Incorrect OTP must not leak stored name/company
+	wrong_code := "000000" if string(mock_capture.last_code[:]) != "000000" else "999999"
+	vm_wrong := verify_otp(&store, "elena@soneva.com", wrong_code, time.time_add(base_time, 2 * RESEND_COOLDOWN + 5 * time.Second))
+	testing.expect_value(t, vm_wrong.state, Contact_State.Otp_Incorrect)
+	testing.expect_value(t, vm_wrong.name, "")
+	testing.expect_value(t, vm_wrong.company, "")
+
+	// Confirmed OTP returns stored name/company
+	vm_ok := verify_otp(&store, "elena@soneva.com", string(mock_capture.last_code[:]), time.time_add(base_time, 2 * RESEND_COOLDOWN + 10 * time.Second))
+	testing.expect_value(t, vm_ok.state, Contact_State.Confirmed)
+	testing.expect_value(t, vm_ok.name, "Elena Vance")
+	testing.expect_value(t, vm_ok.company, "Soneva Fushi")
+}
+
+@(test)
+test_contact_resend_resets_attempts_and_rolls_back_on_failure :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+	mock_sender_should_fail = false
+
+	store: Contact_Store
+	store_init(&store, context.allocator, failing_toggle_sender, mock_owner_notifier)
+	defer store_destroy(&store)
+
+	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
+	vm_req := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", base_time)
+	testing.expect_value(t, vm_req.state, Contact_State.Otp_Verification)
+	first_code := mock_capture.last_code
+
+	// Accumulate a failed verification attempt
+	wrong_code := "000000" if string(first_code[:]) != "000000" else "999999"
+	vm_wrong := verify_otp(&store, "elena@soneva.com", wrong_code, time.time_add(base_time, 5 * time.Second))
+	testing.expect_value(t, vm_wrong.state, Contact_State.Otp_Incorrect)
+	testing.expect_value(t, store.challenges["elena@soneva.com"].failed_attempts, 1)
+
+	// Failed resend must roll back code, failed_attempts, cooldown, and daily_counts
+	mock_sender_should_fail = true
+	vm_fail := resend_otp(&store, "elena@soneva.com", time.time_add(base_time, RESEND_COOLDOWN + time.Second))
+	testing.expect_value(t, vm_fail.state, Contact_State.Otp_Verification)
+	testing.expect(t, vm_fail.has_error, "Failed resend should flag error")
+	testing.expect_value(t, vm_fail.stamp_label, "Delivery Failed")
+	testing.expect_value(t, vm_fail.name, "")
+	testing.expect_value(t, vm_fail.company, "")
+	testing.expect_value(t, store.challenges["elena@soneva.com"].code, first_code)
+	testing.expect_value(t, store.challenges["elena@soneva.com"].failed_attempts, 1)
+	testing.expect_value(t, get_daily_count(&store, "elena@soneva.com", day_stamp_from_time(base_time)), 1)
+
+	// Successful resend after rollback resets failed_attempts to 0 and increments daily_counts to 2
+	mock_sender_should_fail = false
+	vm_ok_resend := resend_otp(&store, "elena@soneva.com", time.time_add(base_time, RESEND_COOLDOWN + 2 * time.Second))
+	testing.expect_value(t, vm_ok_resend.state, Contact_State.Otp_Verification)
+	testing.expect(t, !vm_ok_resend.has_error, "Successful resend should not flag error")
+	testing.expect_value(t, store.challenges["elena@soneva.com"].failed_attempts, 0)
+	testing.expect_value(t, get_daily_count(&store, "elena@soneva.com", day_stamp_from_time(base_time)), 2)
 }

@@ -45,7 +45,7 @@ normalize_contact :: proc(
 	ok: bool,
 ) {
 	trimmed := strings.trim_space(raw)
-	if len(trimmed) == 0 do return "", .Email, false
+	if len(trimmed) == 0 || len(trimmed) > MAX_CONTACT_LEN do return "", .Email, false
 
 	at_idx := strings.index_byte(trimmed, '@')
 	if at_idx >= 0 {
@@ -127,7 +127,7 @@ submit_contact_request :: proc(
 	out_allocator := context.temp_allocator,
 ) -> Contact_View_Model {
 	// 1. Timestamp & trimming
-	curr_time := now._nsec == 0 ? time.now() : now
+	curr_time := now == {} ? time.now() : now
 
 	name := strings.trim_space(raw_name)
 	company := strings.trim_space(raw_company)
@@ -191,12 +191,12 @@ submit_contact_request :: proc(
 	prune_stale_entries(store, curr_time, today)
 
 	// 4. Active challenge check
-	if existing, has_active := store.challenges[norm_contact]; has_active {
+	if _, has_active := store.challenges[norm_contact]; has_active {
 		return Contact_View_Model{
 			state       = .Otp_Already_Sent,
-			name        = strings.clone(existing.name, out_allocator),
-			company     = strings.clone(existing.company, out_allocator),
-			contact     = strings.clone(existing.display_contact, out_allocator),
+			name        = strings.clone(name, out_allocator),
+			company     = strings.clone(company, out_allocator),
+			contact     = strings.clone(contact, out_allocator),
 			has_error   = true,
 			stamp_label = "Code Already Sent",
 			stamp_msg   = "A verification code was already sent to this contact. Please check your inbox or wait a moment.",
@@ -271,7 +271,7 @@ verify_otp :: proc(
 	out_allocator := context.temp_allocator,
 ) -> Contact_View_Model {
 	// 1. Timestamp, contact normalization & digit extraction
-	curr_time := now._nsec == 0 ? time.now() : now
+	curr_time := now == {} ? time.now() : now
 	norm_contact, _, valid := normalize_contact(raw_contact, context.temp_allocator)
 	if !valid {
 		return Contact_View_Model{
@@ -307,15 +307,11 @@ verify_otp :: proc(
 	if !constant_time_otp_equal(ch.code, submitted_code) {
 		ch.failed_attempts += 1
 		if ch.failed_attempts >= MAX_VERIFY_ATTEMPTS {
-			name_copy := strings.clone(ch.name, out_allocator)
-			company_copy := strings.clone(ch.company, out_allocator)
-			contact_copy := strings.clone(ch.display_contact, out_allocator)
+			contact_copy := strings.clone(strings.trim_space(raw_contact), out_allocator)
 			// 6. Clear challenge & return
 			remove_challenge(store, norm_contact)
 			return Contact_View_Model{
 				state       = .Default,
-				name        = name_copy,
-				company     = company_copy,
 				contact     = contact_copy,
 				has_error   = true,
 				stamp_label = "Too Many Attempts",
@@ -325,9 +321,7 @@ verify_otp :: proc(
 		store.challenges[norm_contact] = ch
 		return Contact_View_Model{
 			state       = .Otp_Incorrect,
-			name        = strings.clone(ch.name, out_allocator),
-			company     = strings.clone(ch.company, out_allocator),
-			contact     = strings.clone(ch.display_contact, out_allocator),
+			contact     = strings.clone(strings.trim_space(raw_contact), out_allocator),
 			digits      = digit_slots,
 			has_error   = true,
 			stamp_label = "Invalid Code",
@@ -413,7 +407,7 @@ resend_otp :: proc(
 	out_allocator := context.temp_allocator,
 ) -> Contact_View_Model {
 	// 1. Timestamp, contact normalization & digit extraction
-	curr_time := now._nsec == 0 ? time.now() : now
+	curr_time := now == {} ? time.now() : now
 	norm_contact, _, valid := normalize_contact(raw_contact, context.temp_allocator)
 	if !valid {
 		return Contact_View_Model{
@@ -446,9 +440,7 @@ resend_otp :: proc(
 	if time.diff(curr_time, ch.resend_cooldown_until) > 0 {
 		return Contact_View_Model{
 			state       = .Otp_Already_Sent,
-			name        = strings.clone(ch.name, out_allocator),
-			company     = strings.clone(ch.company, out_allocator),
-			contact     = strings.clone(ch.display_contact, out_allocator),
+			contact     = strings.clone(strings.trim_space(raw_contact), out_allocator),
 			has_error   = true,
 			stamp_label = "Code Already Sent",
 			stamp_msg   = "A verification code was already sent to this contact. Please check your inbox or wait a moment.",
@@ -458,9 +450,7 @@ resend_otp :: proc(
 	if get_daily_count(store, norm_contact, today) >= MAX_DAILY_REQUESTS {
 		return Contact_View_Model{
 			state       = .Rate_Limit_Error,
-			name        = strings.clone(ch.name, out_allocator),
-			company     = strings.clone(ch.company, out_allocator),
-			contact     = strings.clone(ch.display_contact, out_allocator),
+			contact     = strings.clone(strings.trim_space(raw_contact), out_allocator),
 			has_error   = true,
 			stamp_label = "Daily Limit (2/2)",
 			stamp_msg   = "This contact has already been used twice today. Please try again tomorrow.",
@@ -468,33 +458,48 @@ resend_otp :: proc(
 	}
 
 	new_code := generate_otp_code()
+	prev_code := ch.code
+	prev_failed := ch.failed_attempts
 	prev_cooldown := ch.resend_cooldown_until
 	next_cooldown := time.time_add(curr_time, RESEND_COOLDOWN)
+	ch.code = new_code
+	ch.failed_attempts = 0
 	ch.resend_cooldown_until = next_cooldown
 	store.challenges[norm_contact] = ch
+	increment_daily_count(store, norm_contact, today)
 
 	code_str := string(new_code[:])
-	name_copy := strings.clone(ch.name, out_allocator)
-	company_copy := strings.clone(ch.company, out_allocator)
-	contact_copy := strings.clone(ch.display_contact, out_allocator)
-	dest := norm_contact if ch.channel == .SMS else contact_copy
+	sender_name := strings.clone(ch.name, context.temp_allocator)
+	sender_company := strings.clone(ch.company, context.temp_allocator)
+	dest := norm_contact if ch.channel == .SMS else strings.clone(ch.display_contact, context.temp_allocator)
+	contact_copy := strings.clone(strings.trim_space(raw_contact), out_allocator)
 	sender := store.sender
 	locked = false
 	sync.unlock(&store.mu)
 
-	if !sender(ch.channel, dest, code_str, name_copy, company_copy) {
+	if !sender(ch.channel, dest, code_str, sender_name, sender_company) {
 		sync.lock(&store.mu)
-		if cur_ch, ok := store.challenges[norm_contact]; ok {
-			if cur_ch.resend_cooldown_until == next_cooldown {
-				cur_ch.resend_cooldown_until = prev_cooldown
-				store.challenges[norm_contact] = cur_ch
+		if cur_ch, ok := store.challenges[norm_contact]; ok &&
+		   cur_ch.resend_cooldown_until == next_cooldown &&
+		   cur_ch.code == new_code {
+			cur_ch.code = prev_code
+			cur_ch.failed_attempts = prev_failed
+			cur_ch.resend_cooldown_until = prev_cooldown
+			store.challenges[norm_contact] = cur_ch
+
+			key := Daily_Key{contact = norm_contact, day = today}
+			if cur, count_ok := store.daily_counts[key]; count_ok {
+				if cur <= 1 {
+					dk, _ := delete_key(&store.daily_counts, key)
+					delete(dk.contact, store.allocator)
+				} else {
+					store.daily_counts[key] = cur - 1
+				}
 			}
 		}
 		sync.unlock(&store.mu)
 		return Contact_View_Model{
 			state       = .Otp_Verification,
-			name        = name_copy,
-			company     = company_copy,
 			contact     = contact_copy,
 			has_error   = true,
 			stamp_label = "Delivery Failed",
@@ -502,19 +507,8 @@ resend_otp :: proc(
 		}
 	}
 
-	sync.lock(&store.mu)
-	if cur_ch, ok := store.challenges[norm_contact]; ok {
-		cur_ch.code = new_code
-		cur_ch.resend_cooldown_until = next_cooldown
-		store.challenges[norm_contact] = cur_ch
-		increment_daily_count(store, norm_contact, today)
-	}
-	sync.unlock(&store.mu)
-
 	return Contact_View_Model{
 		state   = .Otp_Verification,
-		name    = name_copy,
-		company = company_copy,
 		contact = contact_copy,
 	}
 }
