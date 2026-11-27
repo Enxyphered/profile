@@ -240,8 +240,12 @@ submit_contact_request :: proc(
 	sync.unlock(&store.mu)
 	if !sender(channel, dest, code_str, name, company) {
 		sync.lock(&store.mu)
-		remove_challenge(store, norm_contact)
-		decrement_daily_count(store, norm_contact, today)
+		if cur_ch, ok := store.challenges[norm_contact]; ok &&
+		   cur_ch.created_at == curr_time &&
+		   cur_ch.code == code {
+			remove_challenge(store, norm_contact)
+			decrement_daily_count(store, norm_contact, today)
+		}
 		sync.unlock(&store.mu)
 		return Contact_View_Model{
 			state       = .Default,

@@ -80,15 +80,31 @@ teardown_http_test :: proc(store: ^Contact_Store) {
 }
 
 @(private)
-dispatch_post :: proc(s: ^http.Server, path: string, body: string) -> http.Response {
-	// Clone onto context.allocator so handler's free_all(context.temp_allocator) does not clobber req.body.
+dispatch_post :: proc(
+	s: ^http.Server,
+	path: string,
+	body: string,
+	query := "",
+	content_type := "",
+) -> http.Response {
+	// Clone onto context.allocator so handler's free_all(context.temp_allocator) does not clobber req.body/query.
 	req_body := strings.clone(body, context.allocator)
 	defer delete(req_body, context.allocator)
+	req_query := strings.clone(query, context.allocator)
+	defer delete(req_query, context.allocator)
+	req_uri := fmt.aprintf("%s?%s", path, req_query, allocator = context.allocator) if len(req_query) > 0 else strings.clone(path, context.allocator)
+	defer delete(req_uri, context.allocator)
+
 	req := http.Request{
 		method = .POST,
-		uri    = path,
+		uri    = req_uri,
 		path   = path,
+		query  = req_query,
 		body   = transmute([]u8)req_body,
+	}
+	if len(content_type) > 0 {
+		req.headers[0] = http.Header{name = "Content-Type", value = content_type}
+		req.num_headers = 1
 	}
 	res: http.Response
 	http.response_init(&res)
@@ -713,4 +729,58 @@ test_contact_resend_delivery_failure_renders_error_banner :: proc(t: ^testing.T)
 	testing.expect(t, strings.contains(html_out, "Delivery Failed"), "Resend delivery failure should render Delivery Failed badge")
 	testing.expect(t, strings.contains(html_out, "status-banner__badge--error"), "Resend delivery failure should render error badge")
 	testing.expect(t, strings.contains(html_out, "couldn&#39;t send a new verification code"), "Resend delivery failure should render escaped error message")
+}
+
+@(test)
+test_contact_http_post_ignores_query_params :: proc(t: ^testing.T) {
+	sync.guard(&http_test_mu)
+	defer free_all(context.temp_allocator)
+
+	s: http.Server
+	store: Contact_Store
+	setup_http_test(&s, &store)
+	defer teardown_http_test(&store)
+
+	// 1. Valid token & fields passed only in req.query (empty req.body) must be rejected with 403 Forbidden.
+	token_q := issue_contact_token(context.temp_allocator)
+	query_all := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&code=123456&token=%s", token_q)
+	for path in ([]string{"/contact/request", "/contact/verify", "/contact/resend", "/contact/reset"}) {
+		res := dispatch_post(&s, path, "", query_all)
+		testing.expect_value(t, res.status, http.Status_Code.Forbidden)
+		testing.expect(t, strings.contains(string(res.body), "Session Expired"), "Query-only token on POST must be rejected")
+	}
+	testing.expect_value(t, mock_capture.calls, 0)
+
+	// 2. Non-urlencoded Content-Type must not parse req.body or fall back to req.query.
+	token_json := issue_contact_token(context.temp_allocator)
+	json_body := fmt.tprintf(`{{"token":"%s"}}`, token_json)
+	res_json := dispatch_post(&s, "/contact/request", json_body, query_all, "application/json")
+	testing.expect_value(t, res_json.status, http.Status_Code.Forbidden)
+	testing.expect_value(t, mock_capture.calls, 0)
+
+	// 3. Valid token in req.body, but form fields only in req.query must not be read.
+	body_token_only := fmt.tprintf("token=%s", issue_contact_token(context.temp_allocator))
+	res_req_q := dispatch_post(&s, "/contact/request", body_token_only, "name=Elena%20Vance&company=Soneva&contact=elena%40soneva.com")
+	testing.expect_value(t, res_req_q.status, http.Status_Code.OK)
+	testing.expect(t, strings.contains(string(res_req_q.body), "status-banner__badge--error"), "Missing body fields should fail validation")
+	testing.expect_value(t, mock_capture.calls, 0)
+
+	// Create a valid challenge via req.body so we can test /contact/verify and /contact/resend ignoring req.query.
+	valid_req_body := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s", issue_contact_token(context.temp_allocator))
+	res_valid_req := dispatch_post(&s, "/contact/request", valid_req_body)
+	testing.expect_value(t, res_valid_req.status, http.Status_Code.OK)
+	testing.expect_value(t, mock_capture.calls, 1)
+
+	verify_query := fmt.tprintf("contact=elena%%40soneva.com&code=%s", string(mock_capture.last_code[:]))
+	res_verify_q := dispatch_post(&s, "/contact/verify", fmt.tprintf("token=%s", issue_contact_token(context.temp_allocator)), verify_query)
+	testing.expect_value(t, res_verify_q.status, http.Status_Code.OK)
+	testing.expect_value(t, len(store.confirmed), 0)
+	testing.expect(t, !strings.contains(string(res_verify_q.body), "Speak Soon."), "Query-only verify params must not confirm")
+
+	if ch, ok := &store.challenges["elena@soneva.com"]; ok {
+		ch.resend_cooldown_until = time.time_add(time.now(), -time.Second)
+	}
+	res_resend_q := dispatch_post(&s, "/contact/resend", fmt.tprintf("token=%s", issue_contact_token(context.temp_allocator)), "contact=elena%40soneva.com")
+	testing.expect_value(t, res_resend_q.status, http.Status_Code.OK)
+	testing.expect_value(t, mock_capture.calls, 1)
 }

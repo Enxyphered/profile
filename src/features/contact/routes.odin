@@ -48,8 +48,27 @@ render_default_contact_slot :: proc(b: ^strings.Builder, user_data: rawptr = nil
 }
 
 @(private)
+is_post_form_urlencoded :: proc(req: ^http.Request) -> bool {
+	ct, ok := http.get_header(req, "Content-Type")
+	if !ok do return true
+	if semi := strings.index_byte(ct, ';'); semi >= 0 {
+		ct = ct[:semi]
+	}
+	ct = strings.trim_space(ct)
+	return len(ct) == 0 || strings.equal_fold(ct, "application/x-www-form-urlencoded")
+}
+
+@(private)
+get_post_form_value :: proc(req: ^http.Request, key: string, allocator := context.temp_allocator) -> (string, bool) {
+	if req == nil || len(req.body) == 0 || !is_post_form_urlencoded(req) {
+		return "", false
+	}
+	return http.get_query_param(string(req.body), key, allocator)
+}
+
+@(private)
 extract_code_from_request :: proc(req: ^http.Request) -> string {
-	if code, ok := http.get_form_value(req, "code"); ok {
+	if code, ok := get_post_form_value(req, "code"); ok {
 		trimmed := strings.trim_space(code)
 		if len(trimmed) > 0 {
 			return trimmed
@@ -59,7 +78,7 @@ extract_code_from_request :: proc(req: ^http.Request) -> string {
 	b := strings.builder_make(context.temp_allocator)
 	for i in 0 ..< 6 {
 		key := fmt.tprintf("d%d", i)
-		if val, ok := http.get_form_value(req, key); ok {
+		if val, ok := get_post_form_value(req, key); ok {
 			strings.write_string(&b, strings.trim_space(val))
 		}
 	}
@@ -76,7 +95,7 @@ render_contact_response :: proc(res: ^http.Response, vm: Contact_View_Model) {
 
 @(private)
 require_valid_contact_token :: proc(req: ^http.Request, res: ^http.Response) -> bool {
-	token, ok := http.get_form_value(req, "token", context.temp_allocator)
+	token, ok := get_post_form_value(req, "token", context.temp_allocator)
 	if !ok || !verify_contact_token(token) {
 		render_contact_response(
 			res,
@@ -98,9 +117,9 @@ handle_contact_request :: proc(req: ^http.Request, res: ^http.Response) {
 	store := get_store()
 	if !require_valid_contact_token(req, res) do return
 
-	name, _ := http.get_form_value(req, "name")
-	company, _ := http.get_form_value(req, "company")
-	contact_val, _ := http.get_form_value(req, "contact")
+	name, _ := get_post_form_value(req, "name")
+	company, _ := get_post_form_value(req, "company")
+	contact_val, _ := get_post_form_value(req, "contact")
 
 	vm := submit_contact_request(store, name, company, contact_val)
 	render_contact_response(res, vm)
@@ -111,7 +130,7 @@ handle_verify_otp :: proc(req: ^http.Request, res: ^http.Response) {
 	store := get_store()
 	if !require_valid_contact_token(req, res) do return
 
-	contact_val, _ := http.get_form_value(req, "contact")
+	contact_val, _ := get_post_form_value(req, "contact")
 	code := extract_code_from_request(req)
 
 	vm := verify_otp(store, contact_val, code)
@@ -123,7 +142,7 @@ handle_resend_otp :: proc(req: ^http.Request, res: ^http.Response) {
 	store := get_store()
 	if !require_valid_contact_token(req, res) do return
 
-	contact_val, _ := http.get_form_value(req, "contact")
+	contact_val, _ := get_post_form_value(req, "contact")
 
 	vm := resend_otp(store, contact_val)
 	render_contact_response(res, vm)
