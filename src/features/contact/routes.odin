@@ -16,8 +16,10 @@ store_initialized := false
 
 @(private)
 init_default_store :: proc() {
-	store_init(&default_store)
-	store_initialized = true
+	if !store_initialized {
+		store_init(&default_store)
+		store_initialized = true
+	}
 }
 
 ensure_default_store :: proc() {

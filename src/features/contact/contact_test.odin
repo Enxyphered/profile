@@ -2,6 +2,7 @@ package contact
 
 import "core:fmt"
 import "core:strings"
+import "core:sync"
 import "core:testing"
 import "core:time"
 import http "../../../lib/odnet/odnetlib"
@@ -16,8 +17,11 @@ Mock_Capture :: struct {
 	last_comp:   string,
 }
 
-@(private)
+@(private, thread_local)
 mock_capture: Mock_Capture
+
+@(private)
+http_test_mu: sync.Mutex
 
 @(private)
 mock_otp_sender :: proc(
@@ -120,26 +124,23 @@ test_contact_six_state_flow :: proc(t: ^testing.T) {
 	testing.expect_value(t, vm_ok.state, Contact_State.Confirmed)
 	testing.expect_value(t, len(store.confirmed), 1)
 
-	// 2nd request on same day succeeds
+	// State 03: 1st submit + 1st resend already used 2/2 daily sends -> Daily Limit
 	t2 := time.time_add(base_time, 1 * time.Hour)
-	vm_second := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", t2)
-	testing.expect_value(t, vm_second.state, Contact_State.Otp_Verification)
-	vm_second_ok := verify_otp(&store, "elena@soneva.com", string(mock_capture.last_code[:]), time.time_add(t2, 5 * time.Second))
-	testing.expect_value(t, vm_second_ok.state, Contact_State.Confirmed)
-
-	// State 03: 3rd request on same day hits Daily Limit (2/2)
-	t3 := time.time_add(base_time, 2 * time.Hour)
-	vm_limit := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "ELENA@SONEVA.COM", t3)
+	vm_limit := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "ELENA@SONEVA.COM", t2)
 	testing.expect_value(t, vm_limit.state, Contact_State.Rate_Limit_Error)
 
 	// Next day resets daily limit
 	t_next_day := time.time_add(base_time, 25 * time.Hour)
 	vm_next_day := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", t_next_day)
 	testing.expect_value(t, vm_next_day.state, Contact_State.Otp_Verification)
+	vm_next_day_ok := verify_otp(&store, "elena@soneva.com", string(mock_capture.last_code[:]), time.time_add(t_next_day, 5 * time.Second))
+	testing.expect_value(t, vm_next_day_ok.state, Contact_State.Confirmed)
+	testing.expect_value(t, len(store.confirmed), 2)
 }
 
 @(test)
 test_contact_http_xss_escaping :: proc(t: ^testing.T) {
+	sync.guard(&http_test_mu)
 	defer free_all(context.temp_allocator)
 	mock_capture = {}
 
@@ -157,10 +158,12 @@ test_contact_http_xss_escaping :: proc(t: ^testing.T) {
 	register_routes(&s)
 
 	token := issue_contact_token(context.temp_allocator)
-	body_str := fmt.tprintf(
+	body_str := fmt.aprintf(
 		"name=%%3Cscript%%3Ealert(1)%%3C%%2Fscript%%3E&company=Aman&contact=%%2B9607778889&token=%s",
 		token,
+		allocator = context.allocator,
 	)
+	defer delete(body_str, context.allocator)
 	req := http.Request{
 		method = .POST,
 		uri    = "/contact/request",
@@ -180,6 +183,7 @@ test_contact_http_xss_escaping :: proc(t: ^testing.T) {
 
 @(test)
 test_contact_http_forbidden_without_valid_token :: proc(t: ^testing.T) {
+	sync.guard(&http_test_mu)
 	defer free_all(context.temp_allocator)
 	mock_capture = {}
 
@@ -337,6 +341,7 @@ test_contact_resend_respects_daily_limit :: proc(t: ^testing.T) {
 
 @(test)
 test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
+	sync.guard(&http_test_mu)
 	defer free_all(context.temp_allocator)
 	mock_capture = {}
 
@@ -353,10 +358,12 @@ test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
 
 	register_routes(&s)
 
-	token := issue_contact_token(context.temp_allocator)
+	token := issue_contact_token(context.allocator)
+	defer delete(token, context.allocator)
 
 	// 1. POST /contact/request
-	req_body := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s", token)
+	req_body := fmt.aprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s", token, allocator = context.allocator)
+	defer delete(req_body, context.allocator)
 	req := http.Request{
 		method = .POST,
 		uri    = "/contact/request",
@@ -370,7 +377,8 @@ test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
 	testing.expect_value(t, mock_capture.calls, 1)
 
 	// 2. POST /contact/resend (within cooldown -> Otp_Already_Sent HTML)
-	resend_body := fmt.tprintf("contact=elena%%40soneva.com&token=%s", token)
+	resend_body := fmt.aprintf("contact=elena%%40soneva.com&token=%s", token, allocator = context.allocator)
+	defer delete(resend_body, context.allocator)
 	req_resend := http.Request{
 		method = .POST,
 		uri    = "/contact/resend",
@@ -384,7 +392,8 @@ test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(string(res_resend.body), "Code Already Sent"), "Resend within cooldown should render Code Already Sent")
 
 	// 3. POST /contact/verify
-	verify_body := fmt.tprintf("contact=elena%%40soneva.com&code=%s&token=%s", string(mock_capture.last_code[:]), token)
+	verify_body := fmt.aprintf("contact=elena%%40soneva.com&code=%s&token=%s", string(mock_capture.last_code[:]), token, allocator = context.allocator)
+	defer delete(verify_body, context.allocator)
 	req_verify := http.Request{
 		method = .POST,
 		uri    = "/contact/verify",
@@ -399,7 +408,8 @@ test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(default_store.confirmed), 1)
 
 	// 4. POST /contact/reset
-	reset_body := fmt.tprintf("token=%s", token)
+	reset_body := fmt.aprintf("token=%s", token, allocator = context.allocator)
+	defer delete(reset_body, context.allocator)
 	req_reset := http.Request{
 		method = .POST,
 		uri    = "/contact/reset",
