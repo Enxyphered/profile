@@ -67,6 +67,112 @@ is_ascii_digits :: proc(s: string) -> bool {
 }
 
 @(private)
+is_valid_email_local_char :: proc(c: u8) -> bool {
+	if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+		return true
+	}
+	switch c {
+	case '.', '!', '#', '$', '%', '&', '*', '+', '-', '/', '=', '?', '^', '_', '`', '{', '|', '}', '~':
+		return true
+	}
+	return false
+}
+
+@(private)
+is_valid_domain_label :: proc(label: string) -> bool {
+	if len(label) == 0 || len(label) > 63 {
+		return false
+	}
+	if label[0] == '-' || label[len(label) - 1] == '-' {
+		return false
+	}
+	for i in 0 ..< len(label) {
+		c := label[i]
+		is_alpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		is_digit := c >= '0' && c <= '9'
+		if !is_alpha && !is_digit && c != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+// is_valid_email validates a single bare email address (no display names, angle brackets, quotes, commas, or control chars).
+@(private)
+is_valid_email :: proc(addr: string) -> bool {
+	if len(addr) == 0 || len(addr) > 254 {
+		return false
+	}
+
+	at_idx := -1
+	for i in 0 ..< len(addr) {
+		c := addr[i]
+		if c <= ' ' || c >= 0x7F {
+			return false
+		}
+		if c == '@' {
+			if at_idx >= 0 {
+				return false
+			}
+			at_idx = i
+		}
+	}
+
+	if at_idx <= 0 || at_idx >= len(addr) - 1 {
+		return false
+	}
+
+	local := addr[:at_idx]
+	domain := addr[at_idx + 1:]
+
+	if len(local) > 64 || local[0] == '.' || local[len(local) - 1] == '.' || strings.contains(local, "..") {
+		return false
+	}
+	for i in 0 ..< len(local) {
+		if !is_valid_email_local_char(local[i]) {
+			return false
+		}
+	}
+
+	if len(domain) < 3 || len(domain) > 253 || domain[0] == '.' || domain[len(domain) - 1] == '.' || strings.contains(domain, "..") {
+		return false
+	}
+
+	last_label := ""
+	label_count := 0
+	rest := domain
+	for len(rest) > 0 {
+		dot := strings.index_byte(rest, '.')
+		label: string
+		if dot < 0 {
+			label = rest
+			rest = ""
+		} else {
+			label = rest[:dot]
+			rest = rest[dot + 1:]
+		}
+		if !is_valid_domain_label(label) {
+			return false
+		}
+		last_label = label
+		label_count += 1
+	}
+
+	if label_count < 2 || len(last_label) < 2 {
+		return false
+	}
+	has_alpha := false
+	for i in 0 ..< len(last_label) {
+		c := last_label[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+			has_alpha = true
+			break
+		}
+	}
+	return has_alpha
+}
+
+@(private)
 truncate_utf8 :: proc(s: string, max_bytes: int) -> string {
 	if len(s) <= max_bytes {
 		return s
@@ -99,7 +205,7 @@ send_html_email :: proc(to: string, subject: string, html_body: string, text_bod
 	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 	trimmed_to := strings.trim_space(to)
 	trimmed_from := strings.trim_space(global_config.from)
-	if !is_email_configured() || len(trimmed_to) == 0 || len(trimmed_from) == 0 {
+	if !is_email_configured() || !is_valid_email(trimmed_to) || !is_valid_email(trimmed_from) {
 		return false
 	}
 
