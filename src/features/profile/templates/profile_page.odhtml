@@ -46,7 +46,7 @@
             </h2>
 
             <p class="hospitality-index__note">
-              Core enterprise configuration architeture design, implementation and ingeration.
+              Core enterprise configuration architecture design, implementation and integration.
             </p>
           </aside>
 
@@ -142,7 +142,7 @@
               </div>
               <h3 id="engineering-pillars-pillar-1" class="engineering-pillars__pillar-title">Applications &amp; Automation</h3>
               <p class="engineering-pillars__pillar-desc">
-                Basic software related to simple business logic, automation, tooling, data processing piepelines, ect.
+                Basic software related to simple business logic, automation, tooling, data processing pipelines, etc.
               </p>
             </div>
 
@@ -300,7 +300,7 @@
               </summary>
               <div class="archive__panel">
                 <p class="archive__answer">
-                  <code class="archive__inline-code">.odhtml</code> is an amulgamation of semantic HTML5 and odin programming language. <code class="archive__inline-code">&#64;props(...)</code> declarations.
+                  <code class="archive__inline-code">.odhtml</code> is an amalgamation of semantic HTML5 and odin programming language. <code class="archive__inline-code">&#64;props(...)</code> declarations.
                 </p>
               </div>
             </details>
