@@ -1,5 +1,6 @@
 package contact
 
+import "core:fmt"
 import "core:strings"
 import "core:testing"
 import "core:time"
@@ -35,6 +36,9 @@ mock_otp_sender :: proc(
 	return true
 }
 
+@(private)
+mock_owner_notifier :: proc(name, company, contact: string) {}
+
 @(test)
 test_normalize_contact :: proc(t: ^testing.T) {
 	defer free_all(context.temp_allocator)
@@ -62,7 +66,7 @@ test_contact_six_state_flow :: proc(t: ^testing.T) {
 	mock_capture = {}
 
 	store: Contact_Store
-	store_init(&store, context.allocator, mock_otp_sender)
+	store_init(&store, context.allocator, mock_otp_sender, mock_owner_notifier)
 	defer store_destroy(&store)
 
 	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
@@ -136,8 +140,13 @@ test_contact_six_state_flow :: proc(t: ^testing.T) {
 
 @(test)
 test_contact_http_xss_escaping :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
 	s: http.Server
 	http.server_init(&s)
+	store_init(&default_store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	store_initialized = true
 	defer {
 		if store_initialized {
 			store_destroy(&default_store)
@@ -147,7 +156,11 @@ test_contact_http_xss_escaping :: proc(t: ^testing.T) {
 
 	register_routes(&s)
 
-	body_str := "name=%3Cscript%3Ealert(1)%3C%2Fscript%3E&company=Aman&contact=%2B9607778889"
+	token := issue_contact_token(context.temp_allocator)
+	body_str := fmt.tprintf(
+		"name=%%3Cscript%%3Ealert(1)%%3C%%2Fscript%%3E&company=Aman&contact=%%2B9607778889&token=%s",
+		token,
+	)
 	req := http.Request{
 		method = .POST,
 		uri    = "/contact/request",
@@ -163,4 +176,239 @@ test_contact_http_xss_escaping :: proc(t: ^testing.T) {
 	html_out := string(res.body)
 	testing.expect(t, !strings.contains(html_out, "<script>"), "Raw script tag must be escaped")
 	testing.expect(t, strings.contains(html_out, "&lt;script&gt;alert(1)&lt;/script&gt;"), "Escaped name should appear")
+}
+
+@(test)
+test_contact_http_forbidden_without_valid_token :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
+	s: http.Server
+	http.server_init(&s)
+	store_init(&default_store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	store_initialized = true
+	defer {
+		if store_initialized {
+			store_destroy(&default_store)
+			store_initialized = false
+		}
+	}
+
+	register_routes(&s)
+
+	missing_body := "name=Elena&company=Soneva&contact=elena%40soneva.com"
+	req_missing := http.Request{
+		method = .POST,
+		uri    = "/contact/request",
+		path   = "/contact/request",
+		body   = transmute([]u8)missing_body,
+	}
+	res_missing: http.Response
+	http.response_init(&res_missing)
+	http.router_dispatch(&s.router, &req_missing, &res_missing)
+	testing.expect_value(t, res_missing.status, http.Status_Code.Forbidden)
+
+	tampered_body := "name=Elena&company=Soneva&contact=elena%40soneva.com&token=tampered.invalid"
+	req_tampered := http.Request{
+		method = .POST,
+		uri    = "/contact/request",
+		path   = "/contact/request",
+		body   = transmute([]u8)tampered_body,
+	}
+	res_tampered: http.Response
+	http.response_init(&res_tampered)
+	http.router_dispatch(&s.router, &req_tampered, &res_tampered)
+	testing.expect_value(t, res_tampered.status, http.Status_Code.Forbidden)
+	testing.expect_value(t, mock_capture.calls, 0)
+}
+
+@(test)
+test_contact_max_verify_attempts :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
+	store: Contact_Store
+	store_init(&store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	defer store_destroy(&store)
+
+	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
+	vm_req := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", base_time)
+	testing.expect_value(t, vm_req.state, Contact_State.Otp_Verification)
+
+	issued_code := string(mock_capture.last_code[:])
+	wrong_code := "000000" if issued_code != "000000" else "999999"
+
+	for i in 0 ..< MAX_VERIFY_ATTEMPTS - 1 {
+		vm_wrong := verify_otp(
+			&store,
+			"elena@soneva.com",
+			wrong_code,
+			time.time_add(base_time, time.Duration(i + 1) * time.Second),
+		)
+		testing.expect_value(t, vm_wrong.state, Contact_State.Otp_Incorrect)
+		testing.expect(t, vm_wrong.has_error, "Incorrect OTP attempt should flag error")
+	}
+
+	vm_locked := verify_otp(
+		&store,
+		"elena@soneva.com",
+		wrong_code,
+		time.time_add(base_time, time.Duration(MAX_VERIFY_ATTEMPTS) * time.Second),
+	)
+	testing.expect_value(t, vm_locked.state, Contact_State.Default)
+	testing.expect(t, vm_locked.has_error, "Max failed attempts should flag error")
+	testing.expect_value(t, vm_locked.stamp_label, "Too Many Attempts")
+	testing.expect(t, !("elena@soneva.com" in store.challenges), "Challenge should be cleared after MAX_VERIFY_ATTEMPTS")
+
+	vm_after := verify_otp(
+		&store,
+		"elena@soneva.com",
+		issued_code,
+		time.time_add(base_time, time.Duration(MAX_VERIFY_ATTEMPTS + 1) * time.Second),
+	)
+	testing.expect_value(t, vm_after.state, Contact_State.Default)
+	testing.expect_value(t, vm_after.stamp_label, "Code Expired")
+}
+
+@(test)
+test_contact_otp_ttl_expiration :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
+	store: Contact_Store
+	store_init(&store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	defer store_destroy(&store)
+
+	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
+	vm_req := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", base_time)
+	testing.expect_value(t, vm_req.state, Contact_State.Otp_Verification)
+
+	expired_time := time.time_add(base_time, OTP_TTL)
+	vm_verify_exp := verify_otp(&store, "elena@soneva.com", string(mock_capture.last_code[:]), expired_time)
+	testing.expect_value(t, vm_verify_exp.state, Contact_State.Default)
+	testing.expect(t, vm_verify_exp.has_error, "Expired verify_otp should flag error")
+	testing.expect_value(t, vm_verify_exp.stamp_label, "Code Expired")
+
+	t2 := time.time_add(expired_time, 1 * time.Minute)
+	vm_req2 := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", t2)
+	testing.expect_value(t, vm_req2.state, Contact_State.Otp_Verification)
+
+	expired_time2 := time.time_add(t2, OTP_TTL)
+	vm_resend_exp := resend_otp(&store, "elena@soneva.com", expired_time2)
+	testing.expect_value(t, vm_resend_exp.state, Contact_State.Default)
+	testing.expect(t, vm_resend_exp.has_error, "Expired resend_otp should flag error")
+	testing.expect_value(t, vm_resend_exp.stamp_label, "Code Expired")
+}
+
+@(test)
+test_contact_resend_respects_daily_limit :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
+	store: Contact_Store
+	store_init(&store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	defer store_destroy(&store)
+
+	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
+
+	vm1 := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", base_time)
+	testing.expect_value(t, vm1.state, Contact_State.Otp_Verification)
+	testing.expect_value(t, mock_capture.calls, 1)
+
+	vm1_ok := verify_otp(&store, "elena@soneva.com", string(mock_capture.last_code[:]), time.time_add(base_time, 5 * time.Second))
+	testing.expect_value(t, vm1_ok.state, Contact_State.Confirmed)
+
+	t2 := time.time_add(base_time, 1 * time.Hour)
+	vm2 := submit_contact_request(&store, "Elena Vance", "Soneva Fushi", "elena@soneva.com", t2)
+	testing.expect_value(t, vm2.state, Contact_State.Otp_Verification)
+	testing.expect_value(t, mock_capture.calls, 2)
+
+	// Daily count is now MAX_DAILY_REQUESTS; resend_otp after cooldown must be rate-limited.
+	vm_resend_limit := resend_otp(
+		&store,
+		"elena@soneva.com",
+		time.time_add(t2, RESEND_COOLDOWN + 5 * time.Second),
+	)
+	testing.expect_value(t, vm_resend_limit.state, Contact_State.Rate_Limit_Error)
+	testing.expect(t, vm_resend_limit.has_error, "Rate-limited resend should flag error")
+	testing.expect_value(t, vm_resend_limit.stamp_label, "Daily Limit (2/2)")
+	testing.expect_value(t, mock_capture.calls, 2)
+}
+
+@(test)
+test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+	mock_capture = {}
+
+	s: http.Server
+	http.server_init(&s)
+	store_init(&default_store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	store_initialized = true
+	defer {
+		if store_initialized {
+			store_destroy(&default_store)
+			store_initialized = false
+		}
+	}
+
+	register_routes(&s)
+
+	token := issue_contact_token(context.temp_allocator)
+
+	// 1. POST /contact/request
+	req_body := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=elena%%40soneva.com&token=%s", token)
+	req := http.Request{
+		method = .POST,
+		uri    = "/contact/request",
+		path   = "/contact/request",
+		body   = transmute([]u8)req_body,
+	}
+	res: http.Response
+	http.response_init(&res)
+	http.router_dispatch(&s.router, &req, &res)
+	testing.expect_value(t, res.status, http.Status_Code.OK)
+	testing.expect_value(t, mock_capture.calls, 1)
+
+	// 2. POST /contact/resend (within cooldown -> Otp_Already_Sent HTML)
+	resend_body := fmt.tprintf("contact=elena%%40soneva.com&token=%s", token)
+	req_resend := http.Request{
+		method = .POST,
+		uri    = "/contact/resend",
+		path   = "/contact/resend",
+		body   = transmute([]u8)resend_body,
+	}
+	res_resend: http.Response
+	http.response_init(&res_resend)
+	http.router_dispatch(&s.router, &req_resend, &res_resend)
+	testing.expect_value(t, res_resend.status, http.Status_Code.OK)
+	testing.expect(t, strings.contains(string(res_resend.body), "Code Already Sent"), "Resend within cooldown should render Code Already Sent")
+
+	// 3. POST /contact/verify
+	verify_body := fmt.tprintf("contact=elena%%40soneva.com&code=%s&token=%s", string(mock_capture.last_code[:]), token)
+	req_verify := http.Request{
+		method = .POST,
+		uri    = "/contact/verify",
+		path   = "/contact/verify",
+		body   = transmute([]u8)verify_body,
+	}
+	res_verify: http.Response
+	http.response_init(&res_verify)
+	http.router_dispatch(&s.router, &req_verify, &res_verify)
+	testing.expect_value(t, res_verify.status, http.Status_Code.OK)
+	testing.expect(t, strings.contains(string(res_verify.body), "Speak Soon."), "Valid verify should render Confirmed state")
+	testing.expect_value(t, len(default_store.confirmed), 1)
+
+	// 4. POST /contact/reset
+	reset_body := fmt.tprintf("token=%s", token)
+	req_reset := http.Request{
+		method = .POST,
+		uri    = "/contact/reset",
+		path   = "/contact/reset",
+		body   = transmute([]u8)reset_body,
+	}
+	res_reset: http.Response
+	http.response_init(&res_reset)
+	http.router_dispatch(&s.router, &req_reset, &res_reset)
+	testing.expect_value(t, res_reset.status, http.Status_Code.OK)
+	testing.expect(t, strings.contains(string(res_reset.body), `action="/contact/request"`), "Reset should render default contact form")
 }
