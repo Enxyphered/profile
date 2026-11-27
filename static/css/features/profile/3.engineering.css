@@ -80,12 +80,14 @@
   .engineering-pillars__architecture {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+    grid-template-rows: auto repeat(6, auto);
     align-items: stretch;
   }
 
   .engineering-pillars__pillar {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 1 / -1;
     padding-block: clamp(2.5rem, 4.5vw, 3.75rem) clamp(1.5rem, 3vw, 2.5rem);
   }
 
@@ -99,6 +101,7 @@
 
   .engineering-pillars__spine {
     position: relative;
+    grid-row: 1 / -1;
     width: 1px;
     background-color: var(--color-rule);
   }
@@ -145,7 +148,9 @@
 
   .engineering-pillars__list {
     list-style: none;
-    flex: 1 1 auto;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 2 / -1;
   }
 
   .engineering-pillars__item {
@@ -217,6 +222,14 @@
 
     .engineering-pillars__architecture {
       grid-template-columns: 1fr;
+      grid-template-rows: auto;
+    }
+
+    .engineering-pillars__pillar {
+      display: flex;
+      flex-direction: column;
+      grid-row: auto;
+      grid-template-rows: none;
     }
 
     .engineering-pillars__pillar--left,
@@ -225,8 +238,15 @@
     }
 
     .engineering-pillars__spine {
+      grid-row: auto;
       width: 100%;
       height: 1px;
+    }
+
+    .engineering-pillars__list {
+      display: block;
+      grid-row: auto;
+      grid-template-rows: none;
     }
   }
 }
