@@ -1,0 +1,8 @@
+# ai.txt - https://www.shaamilahmed.com
+User-agent: *
+Allow: /
+Disallow: /contact/
+
+# Machine-readable summary for LLMs
+LLM: https://www.shaamilahmed.com/llm.txt
+Sitemap: https://www.shaamilahmed.com/sitemap.xml

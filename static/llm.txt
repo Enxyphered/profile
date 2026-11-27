@@ -1,0 +1,27 @@
+# Ahmed Shaamil
+
+> Products & Development Specialist — Resort Systems, Data & Development (2017–present, 110+ properties).
+
+Canonical URL: https://www.shaamilahmed.com/
+
+## Overview
+
+Personal profile and engineering portfolio of Ahmed Shaamil, focused on hospitality enterprise systems and performance-oriented software engineering.
+
+## Sections
+
+- **Profile** (`/#sec-profile`): Overview and role summary.
+- **Hospitality Systems** (`/#sec-craft`): Enterprise systems architecture, Simphony & Opera (POS/PMS) integration, Simphony & Back Office integration, reporting & analytics, data warehousing & PowerBI, POS implementation, fiscal & compliance interfaces, payment gateway & EFT, enterprise configuration standardization, and mission-critical hotline support.
+- **Engineering & Systems** (`/#sec-engineering`):
+  - *Applications & Automation*: Web programming, desktop programming, tools programming, scripting & automation, API & webhook integrations, database & ETL tooling, build & release pipelines.
+  - *Systems & Internals*: Language design, low-latency video, reverse engineering & bug hunting, string interpolation architecture, network & socket programming (IOCP & Epoll), systems & concurrency architecture, binary & protocol parsing.
+- **My Work — `.odhtml`** (`/#sec-archive`): Technical colophon on `.odhtml`, a transpiled templating language compiled ahead-of-time into native Odin procedures.
+- **Timeline** (`/#sec-timeline`): Career progression from 2017 to present.
+- **Recognition & Resorts** (`/#sec-recognition`, `/#sec-resorts`): Selected resorts and hospitality clients across 110+ properties.
+- **Reach Out** (`/#sec-contact`): Inline contact and OTP-verified inquiry form.
+
+## Technical Stack
+
+- Language: Odin
+- HTTP Engine: `odnetlib`
+- Template Compiler: `odnetgen` (`.odhtml`)

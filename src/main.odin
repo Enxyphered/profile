@@ -8,6 +8,7 @@ import contact "features/contact"
 import profile "features/profile"
 import config "shared/config"
 import mailer "shared/mailer"
+import security "shared/security"
 
 main :: proc() {
 	context.logger = log.create_console_logger()
@@ -30,6 +31,7 @@ main :: proc() {
 
 	profile.register_routes(&server, contact.render_default_contact_slot)
 	contact.register_routes(&server)
+	http.server_not_found(&server, security.not_found_handler)
 
 	static_options := http.DEFAULT_STATIC_OPTIONS
 	static_options.index_file = ""

@@ -4,6 +4,7 @@ import "core:fmt"
 import "core:strings"
 import "core:sync"
 import http "../../../lib/odnet/odnetlib"
+import security "../../shared/security"
 
 @(private)
 default_store: Contact_Store
@@ -90,6 +91,7 @@ render_contact_response :: proc(res: ^http.Response, vm: Contact_View_Model) {
 	b := strings.builder_make(context.temp_allocator)
 	token := issue_contact_token(context.temp_allocator)
 	render_contact_section(&b, vm, token)
+	security.apply_headers(res)
 	http.response_set_html(res, strings.to_string(b))
 }
 

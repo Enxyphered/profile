@@ -1,0 +1,9 @@
+/* TEAM */
+Name: Ahmed Shaamil
+Role: Products & Development Specialist
+Site: https://www.shaamilahmed.com
+
+/* SITE */
+Language: English
+Standards: HTML5, CSS3, RFC 9116
+Stack: Odin, odnetlib, odnetgen (.odhtml)
