@@ -1,6 +1,7 @@
 package main
 
 import "core:fmt"
+import "core:log"
 import "core:os"
 import http "../lib/odnet/odnetlib"
 import contact "features/contact"
@@ -9,9 +10,14 @@ import config "shared/config"
 import mailer "shared/mailer"
 
 main :: proc() {
+	context.logger = log.create_console_logger()
+	defer log.destroy_console_logger(context.logger)
+
 	app_config := config.load()
 	mailer.init(app_config.mailer)
-	_ = mailer.global_init()
+	if !mailer.global_init() {
+		log.error("Failed to initialize mailer curl backend; contact emails may fail to send")
+	}
 
 	server_config := http.DEFAULT_CONFIG
 	server_config.port = app_config.port
