@@ -11,6 +11,7 @@ import mailer "shared/mailer"
 main :: proc() {
 	app_config := config.load()
 	mailer.init(app_config.mailer)
+	_ = mailer.global_init()
 
 	server_config := http.DEFAULT_CONFIG
 	server_config.port = app_config.port

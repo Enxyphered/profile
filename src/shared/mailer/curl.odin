@@ -31,7 +31,7 @@ CURLOPT_POSTFIELDS :: 10015
 @(private)
 CURLOPT_HTTPHEADER :: 10023
 @(private)
-CURLOPT_POSTFIELDSIZE :: 60
+CURLOPT_POSTFIELDSIZE_LARGE :: 30120
 @(private)
 CURLOPT_CONNECTTIMEOUT :: 78
 @(private)
@@ -69,6 +69,21 @@ ensure_curl_global_init :: proc() {
 	curl_init_ok = true
 }
 
+global_init :: proc() -> bool {
+	sync.once_do(&curl_init_once, ensure_curl_global_init)
+	return curl_init_ok
+}
+
+@(private)
+curl_setopt :: proc(handle: CURL, option: c.int, name: string, value: $T) -> bool {
+	res := curl_easy_setopt(handle, option, value)
+	if res != 0 {
+		fmt.eprintfln("[MAILER] curl_easy_setopt(%s) failed: %s", name, curl_easy_strerror(res))
+		return false
+	}
+	return true
+}
+
 @(private)
 curl_write_discard :: proc "c" (ptr: rawptr, size: c.size_t, nmemb: c.size_t, userdata: rawptr) -> c.size_t {
 	return size * nmemb
@@ -77,43 +92,44 @@ curl_write_discard :: proc "c" (ptr: rawptr, size: c.size_t, nmemb: c.size_t, us
 @(private)
 http_post :: proc(url: string, headers: []string, body: string) -> (status: int, ok: bool) {
 	if !strings.has_prefix(url, "https://") {
+		fmt.eprintfln("[MAILER] refusing non-HTTPS URL: %s", url)
 		return 0, false
 	}
 
-	sync.once_do(&curl_init_once, ensure_curl_global_init)
-	if !curl_init_ok {
+	if !global_init() {
 		return 0, false
 	}
+
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 
 	handle := curl_easy_init()
 	if handle == nil {
+		fmt.eprintln("[MAILER] curl_easy_init failed")
 		return 0, false
 	}
 	defer curl_easy_cleanup(handle)
 
-	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
-
 	url_cstring := strings.clone_to_cstring(url, context.temp_allocator)
-	if curl_easy_setopt(handle, CURLOPT_URL, url_cstring) != 0 {
+	if !curl_setopt(handle, CURLOPT_URL, "CURLOPT_URL", url_cstring) {
 		return 0, false
 	}
 
-	if curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, c.long(10)) != 0 {
+	if !curl_setopt(handle, CURLOPT_CONNECTTIMEOUT, "CURLOPT_CONNECTTIMEOUT", c.long(10)) {
 		return 0, false
 	}
-	if curl_easy_setopt(handle, CURLOPT_TIMEOUT, c.long(20)) != 0 {
+	if !curl_setopt(handle, CURLOPT_TIMEOUT, "CURLOPT_TIMEOUT", c.long(20)) {
 		return 0, false
 	}
 	when ODIN_OS != .Windows {
-		if curl_easy_setopt(handle, CURLOPT_NOSIGNAL, c.long(1)) != 0 {
+		if !curl_setopt(handle, CURLOPT_NOSIGNAL, "CURLOPT_NOSIGNAL", c.long(1)) {
 			return 0, false
 		}
 	}
 
-	if curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, curl_write_discard) != 0 {
+	if !curl_setopt(handle, CURLOPT_WRITEFUNCTION, "CURLOPT_WRITEFUNCTION", curl_write_discard) {
 		return 0, false
 	}
-	if curl_easy_setopt(handle, CURLOPT_WRITEDATA, rawptr(nil)) != 0 {
+	if !curl_setopt(handle, CURLOPT_WRITEDATA, "CURLOPT_WRITEDATA", rawptr(nil)) {
 		return 0, false
 	}
 
@@ -125,21 +141,22 @@ http_post :: proc(url: string, headers: []string, body: string) -> (status: int,
 		header_cstring := strings.clone_to_cstring(header, context.temp_allocator)
 		next := curl_slist_append(header_list, header_cstring)
 		if next == nil {
+			fmt.eprintln("[MAILER] curl_slist_append failed")
 			return 0, false
 		}
 		header_list = next
 	}
 	if header_list != nil {
-		if curl_easy_setopt(handle, CURLOPT_HTTPHEADER, header_list) != 0 {
+		if !curl_setopt(handle, CURLOPT_HTTPHEADER, "CURLOPT_HTTPHEADER", header_list) {
 			return 0, false
 		}
 	}
 
-	body_cstring := strings.clone_to_cstring(body, context.temp_allocator)
-	if curl_easy_setopt(handle, CURLOPT_POSTFIELDS, body_cstring) != 0 {
+	post_data: rawptr = raw_data(body) if len(body) > 0 else transmute(rawptr)cstring("")
+	if !curl_setopt(handle, CURLOPT_POSTFIELDS, "CURLOPT_POSTFIELDS", post_data) {
 		return 0, false
 	}
-	if curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE, c.long(len(body))) != 0 {
+	if !curl_setopt(handle, CURLOPT_POSTFIELDSIZE_LARGE, "CURLOPT_POSTFIELDSIZE_LARGE", i64(len(body))) {
 		return 0, false
 	}
 
@@ -150,7 +167,8 @@ http_post :: proc(url: string, headers: []string, body: string) -> (status: int,
 	}
 
 	http_status_code: c.long
-	if curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &http_status_code) != 0 {
+	if res := curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &http_status_code); res != 0 {
+		fmt.eprintfln("[MAILER] curl_easy_getinfo(CURLINFO_RESPONSE_CODE) failed: %s", curl_easy_strerror(res))
 		return 0, false
 	}
 	return int(http_status_code), true
