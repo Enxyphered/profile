@@ -79,11 +79,11 @@
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">04</span>
                 <h3 class="hospitality-index__title">Reporting &amp; Analytics</h3>
-                <span class="hospitality-index__tag">BUSINESS INTELIGENCE</span>
+                <span class="hospitality-index__tag">BUSINESS INTELLIGENCE</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">05</span>
-                <h3 class="hospitality-index__title">Data Warehousing <br />&amp;PowerBI</h3>
+                <h3 class="hospitality-index__title">Data Warehousing <br />&amp; PowerBI</h3>
                 <span class="hospitality-index__tag">Pipelines &amp; Dashboards</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
