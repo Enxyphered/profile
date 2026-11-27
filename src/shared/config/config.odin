@@ -78,7 +78,7 @@ parse_double_quoted_env_value :: proc(val: string) -> (string, bool) {
 @(private)
 parse_env_value :: proc(raw: string) -> string {
 	val := strings.trim_space(raw)
-	if len(val) == 0 {
+	if len(val) == 0 || val[0] == '#' {
 		return ""
 	}
 

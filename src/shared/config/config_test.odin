@@ -61,7 +61,9 @@ restore_config_env :: proc(backups: [len(CONFIG_ENV_KEYS)]Env_Backup) {
 @(test)
 test_parse_env_value_unquoted_hash :: proc(t: ^testing.T) {
 	testing.expect_value(t, parse_env_value("secret#with#hashes"), "secret#with#hashes")
-	testing.expect_value(t, parse_env_value("#leadinghash"), "#leadinghash")
+	testing.expect_value(t, parse_env_value("#comment"), "")
+	testing.expect_value(t, parse_env_value(" # comment"), "")
+	testing.expect_value(t, parse_env_value("\t# comment"), "")
 	testing.expect_value(t, parse_env_value("value # inline comment"), "value")
 	testing.expect_value(t, parse_env_value("value\t# tab comment"), "value")
 	testing.expect_value(t, parse_env_value("  spaced#val  # comment"), "spaced#val")
