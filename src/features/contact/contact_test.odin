@@ -9,13 +9,16 @@ import http "../../../lib/odnet/odnetlib"
 
 @(private)
 Mock_Capture :: struct {
-	calls:       int,
-	should_fail: bool,
-	last_chan:   Delivery_Channel,
-	last_dest:   string,
-	last_code:   [6]u8,
-	last_name:   string,
-	last_comp:   string,
+	calls:         int,
+	should_fail:   bool,
+	last_chan:     Delivery_Channel,
+	last_dest_buf: [MAX_CONTACT_LEN]u8,
+	last_dest_len: int,
+	last_code:     [6]u8,
+	last_name_buf: [MAX_NAME_LEN]u8,
+	last_name_len: int,
+	last_comp_buf: [MAX_COMPANY_LEN]u8,
+	last_comp_len: int,
 }
 
 @(private, thread_local)
@@ -23,6 +26,18 @@ mock_capture: Mock_Capture
 
 @(private)
 http_test_mu: sync.Mutex
+
+@(private)
+copy_into_buf :: proc(buf: []u8, s: string) -> int {
+	n := min(len(s), len(buf))
+	copy(buf[:n], s[:n])
+	return n
+}
+
+@(private)
+mock_last_dest :: proc() -> string {
+	return string(mock_capture.last_dest_buf[:mock_capture.last_dest_len])
+}
 
 @(private)
 mock_otp_sender :: proc(
@@ -34,10 +49,10 @@ mock_otp_sender :: proc(
 ) -> bool {
 	mock_capture.calls += 1
 	mock_capture.last_chan = channel
-	mock_capture.last_dest = destination
+	mock_capture.last_dest_len = copy_into_buf(mock_capture.last_dest_buf[:], destination)
 	copy(mock_capture.last_code[:], code)
-	mock_capture.last_name = name
-	mock_capture.last_comp = company
+	mock_capture.last_name_len = copy_into_buf(mock_capture.last_name_buf[:], name)
+	mock_capture.last_comp_len = copy_into_buf(mock_capture.last_comp_buf[:], company)
 	return !mock_capture.should_fail
 }
 
@@ -593,7 +608,7 @@ test_contact_http_split_digits_and_trimmed_code :: proc(t: ^testing.T) {
 	req2 := fmt.tprintf("name=Elena%%20Vance&company=Soneva&contact=7771234&token=%s", issue_contact_token(context.temp_allocator))
 	res2 := dispatch_post(&s, "/contact/request", req2)
 	testing.expect_value(t, res2.status, http.Status_Code.OK)
-	testing.expect_value(t, mock_capture.last_dest, "+9607771234")
+	testing.expect_value(t, mock_last_dest(), "+9607771234")
 
 	trimmed_body := fmt.tprintf("contact=7771234&code=%%20%s%%20&token=%s", string(mock_capture.last_code[:]), issue_contact_token(context.temp_allocator))
 	res_trimmed := dispatch_post(&s, "/contact/verify", trimmed_body)
