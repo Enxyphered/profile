@@ -25,22 +25,17 @@ default_otp_sender :: proc(
 	name: string,
 	company: string,
 ) -> bool {
-	channel_name := "EMAIL" if channel == .Email else "SMS"
-	fmt.printfln(
-		"[CONTACT DEMO OTP] channel=%s to=%q code=%s (name=%q, company=%q)",
-		channel_name,
-		destination,
-		code,
-		name,
-		company,
-	)
-	if channel == .Email && mailer.is_email_configured() {
-		return mailer.send_otp_email(destination, name, code)
+	if channel == .Email {
+		if mailer.is_email_configured() {
+			return mailer.send_otp_email(destination, name, code)
+		}
+		fmt.println("[CONTACT OTP] email delivery disabled: mailer is not configured")
+		return false
 	}
 	if channel == .SMS {
 		return mailer.send_sms(destination, fmt.tprintf("Your verification code is: %s", code))
 	}
-	return true
+	return false
 }
 
 @(private)
@@ -70,16 +65,18 @@ constant_time_otp_equal :: proc(expected: [6]u8, submitted: string) -> bool {
 }
 
 @(private)
+DIGIT_STRINGS := [10]string{"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
+
+@(private)
 extract_otp_digits :: proc(raw_code: string, allocator := context.temp_allocator) -> (clean: string, slots: [6]string) {
 	b := strings.builder_make(allocator)
 	count := 0
 	for i in 0 ..< len(raw_code) {
+		if count >= 6 do break
 		c := raw_code[i]
 		if c >= '0' && c <= '9' {
 			strings.write_byte(&b, c)
-			if count < 6 {
-				slots[count] = strings.clone(raw_code[i:i + 1], allocator)
-			}
+			slots[count] = DIGIT_STRINGS[c - '0']
 			count += 1
 		}
 	}
