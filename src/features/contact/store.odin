@@ -1,9 +1,16 @@
 package contact
 
+import "base:runtime"
 import "core:mem"
 import "core:strings"
 import "core:sync"
 import "core:time"
+
+MAX_CHALLENGES :: 4096
+MAX_DAILY_COUNTS :: 8192
+MAX_CONFIRMED :: 1024
+
+Owner_Notify_Proc :: #type proc(name, company, contact: string)
 
 Day_Stamp :: struct {
 	year:  int,
@@ -36,38 +43,52 @@ Confirmed_Request :: struct {
 }
 
 Contact_Store :: struct {
-	mu:           sync.Mutex,
-	allocator:    mem.Allocator,
-	challenges:   map[string]Otp_Challenge,
-	daily_counts: map[Daily_Key]int,
-	confirmed:    [dynamic]Confirmed_Request,
-	sender:       Otp_Sender_Proc,
+	mu:             sync.Mutex,
+	initialized:    bool,
+	allocator:      mem.Allocator,
+	challenges:     map[string]Otp_Challenge,
+	daily_counts:   map[Daily_Key]int,
+	confirmed:      [dynamic]Confirmed_Request,
+	sender:         Otp_Sender_Proc,
+	owner_notifier: Owner_Notify_Proc,
 }
 
 store_init :: proc(
 	store: ^Contact_Store,
 	allocator := context.allocator,
 	sender: Otp_Sender_Proc = default_otp_sender,
+	owner_notifier: Owner_Notify_Proc = nil,
 ) {
+	sync.mutex_guard(&store.mu)
+	if store.initialized {
+		return
+	}
+	store.initialized = true
 	store.allocator = allocator
 	store.challenges = make(map[string]Otp_Challenge, allocator = allocator)
 	store.daily_counts = make(map[Daily_Key]int, allocator = allocator)
 	store.confirmed = make([dynamic]Confirmed_Request, allocator = allocator)
 	store.sender = sender != nil ? sender : default_otp_sender
+	store.owner_notifier = owner_notifier
 }
 
 store_destroy :: proc(store: ^Contact_Store) {
 	sync.mutex_guard(&store.mu)
+	if !store.initialized {
+		return
+	}
 	for key, ch in store.challenges {
 		delete(key, store.allocator)
 		free_challenge_strings(ch, store.allocator)
 	}
 	delete(store.challenges)
+	store.challenges = {}
 
 	for dk, _ in store.daily_counts {
 		delete(dk.contact, store.allocator)
 	}
 	delete(store.daily_counts)
+	store.daily_counts = {}
 
 	for item in store.confirmed {
 		delete(item.name, store.allocator)
@@ -75,6 +96,11 @@ store_destroy :: proc(store: ^Contact_Store) {
 		delete(item.contact, store.allocator)
 	}
 	delete(store.confirmed)
+	store.confirmed = {}
+
+	store.sender = nil
+	store.owner_notifier = nil
+	store.initialized = false
 }
 
 @(private)
@@ -100,7 +126,10 @@ remove_challenge :: proc(store: ^Contact_Store, norm_contact: string) {
 
 @(private)
 prune_stale_entries :: proc(store: ^Contact_Store, now: time.Time, today: Day_Stamp) {
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
+
 	stale_keys := make([dynamic]string, context.temp_allocator)
+	defer delete(stale_keys)
 	for key, ch in store.challenges {
 		if time.diff(ch.expires_at, now) >= 0 {
 			append(&stale_keys, key)
@@ -111,6 +140,7 @@ prune_stale_entries :: proc(store: ^Contact_Store, now: time.Time, today: Day_St
 	}
 
 	stale_days := make([dynamic]Daily_Key, context.temp_allocator)
+	defer delete(stale_days)
 	for dk, _ in store.daily_counts {
 		if dk.day != today {
 			append(&stale_days, dk)
@@ -120,6 +150,30 @@ prune_stale_entries :: proc(store: ^Contact_Store, now: time.Time, today: Day_St
 		delete_key(&store.daily_counts, dk)
 		delete(dk.contact, store.allocator)
 	}
+
+	for len(store.confirmed) >= MAX_CONFIRMED {
+		evict_oldest_confirmed(store)
+	}
+}
+
+@(private)
+evict_oldest_confirmed :: proc(store: ^Contact_Store) {
+	if len(store.confirmed) == 0 {
+		return
+	}
+	oldest := store.confirmed[0]
+	delete(oldest.name, store.allocator)
+	delete(oldest.company, store.allocator)
+	delete(oldest.contact, store.allocator)
+	ordered_remove(&store.confirmed, 0)
+}
+
+@(private)
+append_confirmed :: proc(store: ^Contact_Store, req: Confirmed_Request) {
+	for len(store.confirmed) >= MAX_CONFIRMED {
+		evict_oldest_confirmed(store)
+	}
+	append(&store.confirmed, req)
 }
 
 @(private)
@@ -127,10 +181,27 @@ increment_daily_count :: proc(store: ^Contact_Store, norm_contact: string, today
 	key := Daily_Key{contact = norm_contact, day = today}
 	if cur, ok := store.daily_counts[key]; ok {
 		store.daily_counts[key] = cur + 1
-	} else {
-		cloned_contact := strings.clone(norm_contact, store.allocator)
-		store.daily_counts[Daily_Key{contact = cloned_contact, day = today}] = 1
+		return
 	}
+	if len(store.daily_counts) >= MAX_DAILY_COUNTS {
+		evict_key: Daily_Key
+		found := false
+		for dk, _ in store.daily_counts {
+			if !found || dk.day != today {
+				evict_key = dk
+				found = true
+				if dk.day != today {
+					break
+				}
+			}
+		}
+		if found {
+			delete_key(&store.daily_counts, evict_key)
+			delete(evict_key.contact, store.allocator)
+		}
+	}
+	cloned_contact := strings.clone(norm_contact, store.allocator)
+	store.daily_counts[Daily_Key{contact = cloned_contact, day = today}] = 1
 }
 
 @(private)
@@ -150,7 +221,22 @@ upsert_challenge :: proc(
 	if existing, ok := store.challenges[norm_contact]; ok {
 		free_challenge_strings(existing, store.allocator)
 		store.challenges[norm_contact] = ch
-	} else {
-		store.challenges[strings.clone(norm_contact, store.allocator)] = ch
+		return
 	}
+	if len(store.challenges) >= MAX_CHALLENGES {
+		oldest_key: string
+		oldest_time: time.Time
+		has_oldest := false
+		for k, existing in store.challenges {
+			if !has_oldest || time.diff(existing.created_at, oldest_time) > 0 {
+				oldest_key = k
+				oldest_time = existing.created_at
+				has_oldest = true
+			}
+		}
+		if has_oldest {
+			remove_challenge(store, oldest_key)
+		}
+	}
+	store.challenges[strings.clone(norm_contact, store.allocator)] = ch
 }
