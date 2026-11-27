@@ -1,5 +1,6 @@
 package mailer
 
+import "base:runtime"
 import "core:encoding/base64"
 import "core:fmt"
 import "core:strings"
@@ -95,16 +96,20 @@ is_email_configured :: proc() -> bool {
 }
 
 send_html_email :: proc(to: string, subject: string, html_body: string, text_body := "") -> bool {
-	if !is_email_configured() || len(strings.trim_space(to)) == 0 {
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
+	trimmed_to := strings.trim_space(to)
+	trimmed_from := strings.trim_space(global_config.from)
+	if !is_email_configured() || len(trimmed_to) == 0 || len(trimmed_from) == 0 {
 		return false
 	}
 
-	plain := text_body if len(text_body) > 0 else subject
+	clean_subject := strip_crlf(subject)
+	plain := text_body if len(text_body) > 0 else clean_subject
 	json_body := fmt.tprintf(
 		`{{"to":"%s","from":"%s","subject":"%s","html":"%s","text":"%s"}}`,
-		json.escape(to),
-		json.escape(global_config.from),
-		json.escape(subject),
+		json.escape(trimmed_to),
+		json.escape(trimmed_from),
+		json.escape(clean_subject),
 		json.escape(html_body),
 		json.escape(plain),
 	)
@@ -129,7 +134,8 @@ send_html_email :: proc(to: string, subject: string, html_body: string, text_bod
 }
 
 send_otp_email :: proc(to: string, name: string, code: string) -> bool {
-	if len(strings.trim_space(to)) == 0 {
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
+	if !is_email_configured() || len(strings.trim_space(to)) == 0 {
 		return false
 	}
 	escaped_name := escape_html(name)
@@ -169,7 +175,8 @@ send_otp_email :: proc(to: string, name: string, code: string) -> bool {
 }
 
 send_owner_email :: proc(name: string, company: string, contact: string) -> bool {
-	if len(strings.trim_space(global_config.to_owner)) == 0 {
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
+	if !is_email_configured() || len(strings.trim_space(global_config.to_owner)) == 0 {
 		return false
 	}
 	subject := "Reach out request"
@@ -216,10 +223,13 @@ send_owner_email :: proc(name: string, company: string, contact: string) -> bool
 }
 
 send_sms :: proc(to: string, body: string) -> bool {
-	if len(strings.trim_space(to)) == 0 || len(global_config.twilio_account_sid) == 0 || len(global_config.twilio_api_key_sid) == 0 || len(global_config.twilio_api_key_secret) == 0 || len(global_config.twilio_from) == 0 {
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
+	trimmed_to := strings.trim_space(to)
+	trimmed_from := strings.trim_space(global_config.twilio_from)
+	if len(trimmed_to) == 0 || len(global_config.twilio_account_sid) == 0 || len(global_config.twilio_api_key_sid) == 0 || len(global_config.twilio_api_key_secret) == 0 || len(trimmed_from) == 0 {
 		return false
 	}
-	target := to
+	target := trimmed_to
 	if !strings.has_prefix(target, "+") && len(target) == 7 && is_ascii_digits(target) {
 		target = fmt.tprintf("+960%s", target)
 	}
@@ -228,7 +238,7 @@ send_sms :: proc(to: string, body: string) -> bool {
 	api_key_secret := strip_crlf(global_config.twilio_api_key_secret)
 	credentials := fmt.tprintf("%s:%s", api_key_sid, api_key_secret)
 	auth_base64 := base64.encode(transmute([]u8)credentials, allocator = context.temp_allocator)
-	form := fmt.tprintf("To=%s&From=%s&Body=%s", url_encoding.encode(target), url_encoding.encode(global_config.twilio_from), url_encoding.encode(body))
+	form := fmt.tprintf("To=%s&From=%s&Body=%s", url_encoding.encode(target), url_encoding.encode(trimmed_from), url_encoding.encode(body))
 
 	account_sid := strip_crlf(global_config.twilio_account_sid)
 	url := fmt.tprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json", account_sid)
@@ -249,6 +259,7 @@ send_sms :: proc(to: string, body: string) -> bool {
 }
 
 send_owner_sms :: proc(name: string, company: string, contact: string) -> bool {
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 	if len(strings.trim_space(global_config.owner_phone)) == 0 {
 		return false
 	}
