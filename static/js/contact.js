@@ -90,6 +90,10 @@
     if (contactVal !== null) {
       params.contact = contactVal;
     }
+    const token = btn.getAttribute('data-token');
+    if (token !== null) {
+      params.token = token;
+    }
     postPartial(url, params);
   });
 

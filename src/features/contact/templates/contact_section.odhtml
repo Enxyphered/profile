@@ -1,11 +1,13 @@
 @import ui "../../shared/ui"
 @props(
-  vm: Contact_View_Model
+  vm: Contact_View_Model,
+  token: string
 )
 <span class="section-kicker">Reach Out</span>
 
 @if (vm.state == .Default) {
 <form method="post" action="/contact/request" data-contact-form="request">
+  <input type="hidden" name="token" value="{ui.escape_html(token)}" />
   <p class="contact-form">
     Hello Shaamil, I’m
     <input class="contact-form__input" type="text" name="name" value="{ui.escape_html(vm.name)}" placeholder="your name" required />
@@ -35,6 +37,7 @@
 
 @if (vm.state == .Otp_Verification || vm.state == .Otp_Already_Sent || vm.state == .Otp_Incorrect) {
 <form method="post" action="/contact/verify" data-contact-form="verify">
+  <input type="hidden" name="token" value="{ui.escape_html(token)}" />
   <input type="hidden" name="contact" value="{ui.escape_html(vm.contact)}" />
   <input type="hidden" name="code" value="" />
   <div class="otp">
@@ -48,7 +51,7 @@
     </div>
     <div class="otp__actions">
       <button class="btn" type="submit">Verify &amp; Confirm →</button>
-      <button class="btn btn--link" type="button" data-contact-action="resend" data-url="/contact/resend" data-contact="{ui.escape_html(vm.contact)}">Resend code</button>
+      <button class="btn btn--link" type="button" data-contact-action="resend" data-url="/contact/resend" data-contact="{ui.escape_html(vm.contact)}" data-token="{ui.escape_html(token)}">Resend code</button>
     </div>
   </div>
 </form>
@@ -74,7 +77,7 @@
   <p class="status-banner__message--error">{ui.escape_html(vm.stamp_msg)}</p>
 </div>
 <div class="contact__reset">
-  <button class="btn btn--link" type="button" data-contact-action="reset" data-url="/contact/reset">Use another contact</button>
+  <button class="btn btn--link" type="button" data-contact-action="reset" data-url="/contact/reset" data-token="{ui.escape_html(token)}">Use another contact</button>
 </div>
 } @else if (vm.state == .Confirmed) {
 <div class="status-banner" role="status">
@@ -83,7 +86,7 @@
   <p class="status-banner__message--success">{ui.escape_html(vm.stamp_msg)}</p>
 </div>
 <div class="contact__reset">
-  <button class="btn btn--link" type="button" data-contact-action="reset" data-url="/contact/reset">Send another message</button>
+  <button class="btn btn--link" type="button" data-contact-action="reset" data-url="/contact/reset" data-token="{ui.escape_html(token)}">Send another message</button>
 </div>
 }
 }

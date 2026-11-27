@@ -2,19 +2,26 @@ package contact
 
 import "core:fmt"
 import "core:strings"
+import "core:sync"
 import http "../../../lib/odnet/odnetlib"
 
 @(private)
 default_store: Contact_Store
 
 @(private)
+default_store_once: sync.Once
+
+@(private)
 store_initialized := false
 
+@(private)
+init_default_store :: proc() {
+	store_init(&default_store)
+	store_initialized = true
+}
+
 ensure_default_store :: proc() {
-	if !store_initialized {
-		store_init(&default_store)
-		store_initialized = true
-	}
+	sync.once_do(&default_store_once, init_default_store)
 }
 
 register_routes :: proc(s: ^http.Server) {
@@ -28,7 +35,8 @@ register_routes :: proc(s: ^http.Server) {
 // render_default_contact_slot implements ui.Slot_Proc so the profile slice can embed
 // the default Reach Out form without importing the contact slice.
 render_default_contact_slot :: proc(b: ^strings.Builder, user_data: rawptr = nil) {
-	render_contact_section(b, default_contact_view_model())
+	token := issue_contact_token(context.temp_allocator)
+	render_contact_section(b, default_contact_view_model(), token)
 }
 
 @(private)
@@ -50,13 +58,26 @@ extract_code_from_request :: proc(req: ^http.Request) -> string {
 @(private)
 render_contact_response :: proc(res: ^http.Response, vm: Contact_View_Model) {
 	b := strings.builder_make(context.temp_allocator)
-	render_contact_section(&b, vm)
+	token := issue_contact_token(context.temp_allocator)
+	render_contact_section(&b, vm, token)
 	http.response_set_html(res, strings.to_string(b))
+}
+
+@(private)
+require_valid_contact_token :: proc(req: ^http.Request, res: ^http.Response) -> bool {
+	token, ok := http.get_form_value(req, "token", context.temp_allocator)
+	if !ok || !verify_contact_token(token) {
+		http.response_set_html(res, "<p role=\"alert\">Invalid or expired request token.</p>")
+		res.status = .Forbidden
+		return false
+	}
+	return true
 }
 
 handle_contact_request :: proc(req: ^http.Request, res: ^http.Response) {
 	free_all(context.temp_allocator)
 	ensure_default_store()
+	if !require_valid_contact_token(req, res) do return
 
 	name, _ := http.get_form_value(req, "name")
 	company, _ := http.get_form_value(req, "company")
@@ -69,6 +90,7 @@ handle_contact_request :: proc(req: ^http.Request, res: ^http.Response) {
 handle_verify_otp :: proc(req: ^http.Request, res: ^http.Response) {
 	free_all(context.temp_allocator)
 	ensure_default_store()
+	if !require_valid_contact_token(req, res) do return
 
 	contact_val, _ := http.get_form_value(req, "contact")
 	code := extract_code_from_request(req)
@@ -80,6 +102,7 @@ handle_verify_otp :: proc(req: ^http.Request, res: ^http.Response) {
 handle_resend_otp :: proc(req: ^http.Request, res: ^http.Response) {
 	free_all(context.temp_allocator)
 	ensure_default_store()
+	if !require_valid_contact_token(req, res) do return
 
 	contact_val, _ := http.get_form_value(req, "contact")
 
@@ -89,5 +112,6 @@ handle_resend_otp :: proc(req: ^http.Request, res: ^http.Response) {
 
 handle_reset_contact :: proc(req: ^http.Request, res: ^http.Response) {
 	free_all(context.temp_allocator)
+	if !require_valid_contact_token(req, res) do return
 	render_contact_response(res, default_contact_view_model())
 }
