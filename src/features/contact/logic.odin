@@ -1,5 +1,6 @@
 package contact
 
+import "base:runtime"
 import "core:fmt"
 import "core:strings"
 import "core:sync"
@@ -11,6 +12,9 @@ MAX_DAILY_REQUESTS :: 2
 OTP_TTL :: 10 * time.Minute
 RESEND_COOLDOWN :: 30 * time.Second
 MAX_VERIFY_ATTEMPTS :: 5
+MAX_NAME_LEN :: 120
+MAX_COMPANY_LEN :: 120
+MAX_CONTACT_LEN :: 254
 
 Contact_State :: enum {
 	Default,
@@ -45,17 +49,24 @@ normalize_contact :: proc(
 
 	at_idx := strings.index_byte(trimmed, '@')
 	if at_idx >= 0 {
-		// Reject whitespace or multiple '@'
+		// Reject whitespace, control/DEL/non-ASCII chars, or multiple '@'
 		for i in 0 ..< len(trimmed) {
 			c := trimmed[i]
-			if c <= ' ' || (c == '@' && i != at_idx) {
+			if c <= ' ' || c >= 0x7F || (c == '@' && i != at_idx) {
 				return "", .Email, false
 			}
 		}
 		local := trimmed[:at_idx]
 		domain := trimmed[at_idx + 1:]
 		dot_idx := strings.index_byte(domain, '.')
-		if len(local) == 0 || len(domain) < 3 || dot_idx <= 0 || domain[len(domain) - 1] == '.' || strings.contains(domain, "..") {
+		if len(local) == 0 ||
+		   local[0] == '.' ||
+		   local[len(local) - 1] == '.' ||
+		   strings.contains(local, "..") ||
+		   len(domain) < 3 ||
+		   dot_idx <= 0 ||
+		   domain[len(domain) - 1] == '.' ||
+		   strings.contains(domain, "..") {
 			return "", .Email, false
 		}
 		return strings.to_lower(trimmed, allocator), .Email, true
@@ -74,18 +85,33 @@ normalize_contact :: proc(
 		} else if c == ' ' || c == '-' || c == '(' || c == ')' || c == '.' {
 			continue
 		} else {
+			strings.builder_destroy(&b)
 			return "", .SMS, false
 		}
 	}
 
 	if digits < 7 || digits > 15 {
+		strings.builder_destroy(&b)
 		return "", .SMS, false
 	}
 	res := strings.to_string(b)
 	if !strings.has_prefix(res, "+") && digits == 7 {
-		return fmt.aprintf("+960%s", res, allocator = allocator), .SMS, true
+		prefixed := fmt.aprintf("+960%s", res, allocator = allocator)
+		strings.builder_destroy(&b)
+		return prefixed, .SMS, true
 	}
 	return res, .SMS, true
+}
+
+@(private)
+has_control_chars :: proc(s: string) -> bool {
+	for i in 0 ..< len(s) {
+		c := s[i]
+		if c < 0x20 || c == 0x7F {
+			return true
+		}
+	}
+	return false
 }
 
 default_contact_view_model :: proc() -> Contact_View_Model {
@@ -117,6 +143,30 @@ submit_contact_request :: proc(
 			has_error   = true,
 			stamp_label = "Missing Details",
 			stamp_msg   = "Please fill in your name, company, and email or phone number.",
+		}
+	}
+
+	if len(name) > MAX_NAME_LEN || len(company) > MAX_COMPANY_LEN || len(contact) > MAX_CONTACT_LEN {
+		return Contact_View_Model{
+			state       = .Default,
+			name        = strings.clone(name, out_allocator),
+			company     = strings.clone(company, out_allocator),
+			contact     = strings.clone(contact, out_allocator),
+			has_error   = true,
+			stamp_label = "Input Too Long",
+			stamp_msg   = "Please keep your name, company, and contact details within the allowed length.",
+		}
+	}
+
+	if has_control_chars(name) || has_control_chars(company) {
+		return Contact_View_Model{
+			state       = .Default,
+			name        = strings.clone(name, out_allocator),
+			company     = strings.clone(company, out_allocator),
+			contact     = strings.clone(contact, out_allocator),
+			has_error   = true,
+			stamp_label = "Invalid Input",
+			stamp_msg   = "Name and company cannot contain line breaks or control characters.",
 		}
 	}
 
@@ -188,7 +238,29 @@ submit_contact_request :: proc(
 	sender := store.sender
 	locked = false
 	sync.unlock(&store.mu)
-	_ = sender(channel, dest, code_str, name, company)
+	if !sender(channel, dest, code_str, name, company) {
+		sync.lock(&store.mu)
+		remove_challenge(store, norm_contact)
+		key := Daily_Key{contact = norm_contact, day = today}
+		if cur, ok := store.daily_counts[key]; ok {
+			if cur <= 1 {
+				dk, _ := delete_key(&store.daily_counts, key)
+				delete(dk.contact, store.allocator)
+			} else {
+				store.daily_counts[key] = cur - 1
+			}
+		}
+		sync.unlock(&store.mu)
+		return Contact_View_Model{
+			state       = .Default,
+			name        = strings.clone(name, out_allocator),
+			company     = strings.clone(company, out_allocator),
+			contact     = strings.clone(contact, out_allocator),
+			has_error   = true,
+			stamp_label = "Delivery Failed",
+			stamp_msg   = "We couldn't deliver your verification code right now. Please check your details and try again.",
+		}
+	}
 
 	// 8. Return
 	return Contact_View_Model{
@@ -271,10 +343,11 @@ verify_otp :: proc(
 		}
 	}
 
-	// 5. Record confirmed request & notify owner
+	// 5. Record confirmed request & clear challenge under lock
 	name_copy := strings.clone(ch.name, out_allocator)
 	company_copy := strings.clone(ch.company, out_allocator)
 	contact_copy := strings.clone(ch.display_contact, out_allocator)
+	owner_notifier := store.owner_notifier
 
 	append(
 		&store.confirmed,
@@ -286,42 +359,50 @@ verify_otp :: proc(
 		},
 	)
 
+	// 6. Clear challenge & unlock before logging/notifying
+	remove_challenge(store, norm_contact)
+	locked = false
+	sync.unlock(&store.mu)
+
 	fmt.printfln(
 		"[CONTACT VERIFIED] name=%q company=%q contact=%q",
-		ch.name,
-		ch.company,
-		ch.display_contact,
+		name_copy,
+		company_copy,
+		contact_copy,
 	)
 
-	Notify_Args :: struct {
-		name, company, contact: string,
-	}
-	args := new(Notify_Args)
-	args.name = strings.clone(ch.name)
-	args.company = strings.clone(ch.company)
-	args.contact = strings.clone(ch.display_contact)
-	if t := thread.create_and_start_with_data(args, proc(raw: rawptr) {
-		a := cast(^Notify_Args)raw
-		defer {
-			delete(a.name)
-			delete(a.company)
-			delete(a.contact)
-			free(a)
-			free_all(context.temp_allocator)
+	if owner_notifier != nil {
+		owner_notifier(name_copy, company_copy, contact_copy)
+	} else {
+		Notify_Args :: struct {
+			name, company, contact: string,
 		}
-		_ = mailer.send_owner_sms(a.name, a.company, a.contact)
-		if mailer.is_email_configured() {
-			_ = mailer.send_owner_email(a.name, a.company, a.contact)
+		heap_alloc := runtime.heap_allocator()
+		args := new(Notify_Args, heap_alloc)
+		args.name = strings.clone(name_copy, heap_alloc)
+		args.company = strings.clone(company_copy, heap_alloc)
+		args.contact = strings.clone(contact_copy, heap_alloc)
+		if t := thread.create_and_start_with_data(args, proc(raw: rawptr) {
+			a := cast(^Notify_Args)raw
+			heap_alloc := runtime.heap_allocator()
+			defer {
+				delete(a.name, heap_alloc)
+				delete(a.company, heap_alloc)
+				delete(a.contact, heap_alloc)
+				free(a, heap_alloc)
+				free_all(context.temp_allocator)
+			}
+			_ = mailer.send_owner_sms(a.name, a.company, a.contact)
+			if mailer.is_email_configured() {
+				_ = mailer.send_owner_email(a.name, a.company, a.contact)
+			}
+		}, self_cleanup = true); t == nil {
+			delete(args.name, heap_alloc)
+			delete(args.company, heap_alloc)
+			delete(args.contact, heap_alloc)
+			free(args, heap_alloc)
 		}
-	}, self_cleanup = true); t == nil {
-		delete(args.name)
-		delete(args.company)
-		delete(args.contact)
-		free(args)
 	}
-
-	// 6. Clear challenge & return
-	remove_challenge(store, norm_contact)
 
 	return Contact_View_Model{
 		state       = .Confirmed,
@@ -382,14 +463,25 @@ resend_otp :: proc(
 		}
 	}
 
-	ch.code = generate_otp_code()
-	ch.created_at = curr_time
-	ch.expires_at = time.time_add(curr_time, OTP_TTL)
-	ch.resend_cooldown_until = time.time_add(curr_time, RESEND_COOLDOWN)
-	ch.failed_attempts = 0
+	if get_daily_count(store, norm_contact, today) >= MAX_DAILY_REQUESTS {
+		return Contact_View_Model{
+			state       = .Rate_Limit_Error,
+			name        = strings.clone(ch.name, out_allocator),
+			company     = strings.clone(ch.company, out_allocator),
+			contact     = strings.clone(ch.display_contact, out_allocator),
+			has_error   = true,
+			stamp_label = "Daily Limit (2/2)",
+			stamp_msg   = "This contact has already been used twice today. Please try again tomorrow.",
+		}
+	}
+
+	new_code := generate_otp_code()
+	prev_cooldown := ch.resend_cooldown_until
+	next_cooldown := time.time_add(curr_time, RESEND_COOLDOWN)
+	ch.resend_cooldown_until = next_cooldown
 	store.challenges[norm_contact] = ch
 
-	code_str := string(ch.code[:])
+	code_str := string(new_code[:])
 	name_copy := strings.clone(ch.name, out_allocator)
 	company_copy := strings.clone(ch.company, out_allocator)
 	contact_copy := strings.clone(ch.display_contact, out_allocator)
@@ -397,7 +489,35 @@ resend_otp :: proc(
 	sender := store.sender
 	locked = false
 	sync.unlock(&store.mu)
-	_ = sender(ch.channel, dest, code_str, name_copy, company_copy)
+
+	if !sender(ch.channel, dest, code_str, name_copy, company_copy) {
+		sync.lock(&store.mu)
+		if cur_ch, ok := store.challenges[norm_contact]; ok {
+			if cur_ch.resend_cooldown_until == next_cooldown {
+				cur_ch.resend_cooldown_until = prev_cooldown
+				store.challenges[norm_contact] = cur_ch
+			}
+		}
+		sync.unlock(&store.mu)
+		return Contact_View_Model{
+			state       = .Otp_Verification,
+			name        = name_copy,
+			company     = company_copy,
+			contact     = contact_copy,
+			has_error   = true,
+			stamp_label = "Delivery Failed",
+			stamp_msg   = "We couldn't send a new verification code right now. Your previous code is still active — please try again shortly.",
+		}
+	}
+
+	sync.lock(&store.mu)
+	if cur_ch, ok := store.challenges[norm_contact]; ok {
+		cur_ch.code = new_code
+		cur_ch.resend_cooldown_until = next_cooldown
+		store.challenges[norm_contact] = cur_ch
+		increment_daily_count(store, norm_contact, today)
+	}
+	sync.unlock(&store.mu)
 
 	return Contact_View_Model{
 		state   = .Otp_Verification,
