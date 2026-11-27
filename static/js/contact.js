@@ -26,6 +26,49 @@
   const contactSection = document.getElementById('sec-contact');
   if (!contactSection) return;
 
+  // Fallback for browsers without CSS `field-sizing: content` (e.g. Safari/iOS, Firefox)
+  const supportsFieldSizing =
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('field-sizing', 'content');
+
+  let inputMirror = null;
+
+  function sizeInlineInput(input) {
+    if (supportsFieldSizing || !input) return;
+    if (!inputMirror) {
+      inputMirror = document.createElement('span');
+      inputMirror.setAttribute('aria-hidden', 'true');
+      inputMirror.style.cssText =
+        'position:fixed;top:-9999px;left:-9999px;visibility:hidden;white-space:pre;pointer-events:none;box-sizing:border-box;';
+      document.body.appendChild(inputMirror);
+    }
+    const cs = getComputedStyle(input);
+    inputMirror.style.fontFamily = cs.fontFamily;
+    inputMirror.style.fontSize = cs.fontSize;
+    inputMirror.style.fontStyle = cs.fontStyle;
+    inputMirror.style.fontWeight = cs.fontWeight;
+    inputMirror.style.letterSpacing = cs.letterSpacing;
+    inputMirror.style.paddingLeft = cs.paddingLeft;
+    inputMirror.style.paddingRight = cs.paddingRight;
+    inputMirror.textContent = input.value || input.placeholder || '';
+    const width = Math.ceil(inputMirror.getBoundingClientRect().width) + 2;
+    input.style.width = width + 'px';
+  }
+
+  function syncInlineInputs(container) {
+    if (supportsFieldSizing) return;
+    container.querySelectorAll('.contact-form__input').forEach(sizeInlineInput);
+  }
+
+  if (!supportsFieldSizing) {
+    syncInlineInputs(contactSection);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => syncInlineInputs(contactSection));
+    }
+    window.addEventListener('resize', () => syncInlineInputs(contactSection));
+  }
+
   function syncOtpCode(container) {
     const slots = container.querySelectorAll('.otp__slot');
     const hidden = container.querySelector('input[name="code"]');
@@ -58,6 +101,7 @@
       const html = await res.text();
       if (html) {
         contactSection.innerHTML = html;
+        syncInlineInputs(contactSection);
         focusFirstEmptySlot(contactSection);
       }
     } catch (err) {
@@ -98,6 +142,12 @@
   });
 
   contactSection.addEventListener('input', (e) => {
+    const inlineInput = e.target.closest('.contact-form__input');
+    if (inlineInput) {
+      sizeInlineInput(inlineInput);
+      return;
+    }
+
     const slot = e.target.closest('.otp__slot');
     if (!slot) return;
     const digits = (slot.value || '').replace(/\D/g, '');
