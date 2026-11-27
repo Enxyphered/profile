@@ -241,15 +241,7 @@ submit_contact_request :: proc(
 	if !sender(channel, dest, code_str, name, company) {
 		sync.lock(&store.mu)
 		remove_challenge(store, norm_contact)
-		key := Daily_Key{contact = norm_contact, day = today}
-		if cur, ok := store.daily_counts[key]; ok {
-			if cur <= 1 {
-				dk, _ := delete_key(&store.daily_counts, key)
-				delete(dk.contact, store.allocator)
-			} else {
-				store.daily_counts[key] = cur - 1
-			}
-		}
+		decrement_daily_count(store, norm_contact, today)
 		sync.unlock(&store.mu)
 		return Contact_View_Model{
 			state       = .Default,
@@ -349,8 +341,8 @@ verify_otp :: proc(
 	contact_copy := strings.clone(ch.display_contact, out_allocator)
 	owner_notifier := store.owner_notifier
 
-	append(
-		&store.confirmed,
+	append_confirmed(
+		store,
 		Confirmed_Request{
 			name        = strings.clone(ch.name, store.allocator),
 			company     = strings.clone(ch.company, store.allocator),

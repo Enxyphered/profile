@@ -422,3 +422,59 @@ test_contact_http_verify_resend_reset_dispatch :: proc(t: ^testing.T) {
 	testing.expect_value(t, res_reset.status, http.Status_Code.OK)
 	testing.expect(t, strings.contains(string(res_reset.body), `action="/contact/request"`), "Reset should render default contact form")
 }
+
+@(test)
+test_contact_store_confirmed_bounds_and_daily_decrement :: proc(t: ^testing.T) {
+	defer free_all(context.temp_allocator)
+
+	store: Contact_Store
+	store_init(&store, context.allocator, mock_otp_sender, mock_owner_notifier)
+	defer store_destroy(&store)
+
+	base_time := time.Time{_nsec = 1_760_000_000_000_000_000}
+	today := day_stamp_from_time(base_time)
+
+	// Fill up to MAX_CONFIRMED; prune_stale_entries must keep the 1024th entry.
+	for i in 0 ..< MAX_CONFIRMED {
+		append_confirmed(
+			&store,
+			Confirmed_Request{
+				name        = fmt.aprintf("Name %d", i, allocator = store.allocator),
+				company     = strings.clone("Co", store.allocator),
+				contact     = fmt.aprintf("user%d@example.com", i, allocator = store.allocator),
+				verified_at = base_time,
+			},
+		)
+	}
+	testing.expect_value(t, len(store.confirmed), MAX_CONFIRMED)
+
+	prune_stale_entries(&store, base_time, today)
+	testing.expect_value(t, len(store.confirmed), MAX_CONFIRMED)
+	testing.expect_value(t, store.confirmed[0].name, "Name 0")
+
+	// Appending one more evicts the oldest and keeps len == MAX_CONFIRMED.
+	append_confirmed(
+		&store,
+		Confirmed_Request{
+			name        = strings.clone("Newest", store.allocator),
+			company     = strings.clone("Co", store.allocator),
+			contact     = strings.clone("newest@example.com", store.allocator),
+			verified_at = base_time,
+		},
+	)
+	testing.expect_value(t, len(store.confirmed), MAX_CONFIRMED)
+	testing.expect_value(t, store.confirmed[0].name, "Name 1")
+	testing.expect_value(t, store.confirmed[MAX_CONFIRMED - 1].name, "Newest")
+
+	// Daily count increment & decrement encapsulation.
+	increment_daily_count(&store, "test@example.com", today)
+	increment_daily_count(&store, "test@example.com", today)
+	testing.expect_value(t, get_daily_count(&store, "test@example.com", today), 2)
+
+	decrement_daily_count(&store, "test@example.com", today)
+	testing.expect_value(t, get_daily_count(&store, "test@example.com", today), 1)
+
+	decrement_daily_count(&store, "test@example.com", today)
+	testing.expect_value(t, get_daily_count(&store, "test@example.com", today), 0)
+	testing.expect_value(t, len(store.daily_counts), 0)
+}

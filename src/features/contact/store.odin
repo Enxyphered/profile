@@ -59,6 +59,7 @@ store_init :: proc(
 	sender: Otp_Sender_Proc = default_otp_sender,
 	owner_notifier: Owner_Notify_Proc = nil,
 ) {
+	assert(allocator.procedure != nil)
 	sync.mutex_guard(&store.mu)
 	if store.initialized {
 		return
@@ -117,6 +118,7 @@ day_stamp_from_time :: proc(t: time.Time) -> Day_Stamp {
 
 @(private)
 remove_challenge :: proc(store: ^Contact_Store, norm_contact: string) {
+	assert(store.initialized && store.allocator.procedure != nil)
 	if norm_contact in store.challenges {
 		k, ch := delete_key(&store.challenges, norm_contact)
 		delete(k, store.allocator)
@@ -126,6 +128,7 @@ remove_challenge :: proc(store: ^Contact_Store, norm_contact: string) {
 
 @(private)
 prune_stale_entries :: proc(store: ^Contact_Store, now: time.Time, today: Day_Stamp) {
+	assert(store.initialized && store.allocator.procedure != nil)
 	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 
 	stale_keys := make([dynamic]string, context.temp_allocator)
@@ -151,13 +154,14 @@ prune_stale_entries :: proc(store: ^Contact_Store, now: time.Time, today: Day_St
 		delete(dk.contact, store.allocator)
 	}
 
-	for len(store.confirmed) >= MAX_CONFIRMED {
+	for len(store.confirmed) > MAX_CONFIRMED {
 		evict_oldest_confirmed(store)
 	}
 }
 
 @(private)
 evict_oldest_confirmed :: proc(store: ^Contact_Store) {
+	assert(store.initialized && store.allocator.procedure != nil)
 	if len(store.confirmed) == 0 {
 		return
 	}
@@ -170,6 +174,7 @@ evict_oldest_confirmed :: proc(store: ^Contact_Store) {
 
 @(private)
 append_confirmed :: proc(store: ^Contact_Store, req: Confirmed_Request) {
+	assert(store.initialized && store.allocator.procedure != nil)
 	for len(store.confirmed) >= MAX_CONFIRMED {
 		evict_oldest_confirmed(store)
 	}
@@ -178,6 +183,7 @@ append_confirmed :: proc(store: ^Contact_Store, req: Confirmed_Request) {
 
 @(private)
 increment_daily_count :: proc(store: ^Contact_Store, norm_contact: string, today: Day_Stamp) {
+	assert(store.initialized && store.allocator.procedure != nil)
 	key := Daily_Key{contact = norm_contact, day = today}
 	if cur, ok := store.daily_counts[key]; ok {
 		store.daily_counts[key] = cur + 1
@@ -205,6 +211,20 @@ increment_daily_count :: proc(store: ^Contact_Store, norm_contact: string, today
 }
 
 @(private)
+decrement_daily_count :: proc(store: ^Contact_Store, norm_contact: string, today: Day_Stamp) {
+	assert(store.initialized && store.allocator.procedure != nil)
+	key := Daily_Key{contact = norm_contact, day = today}
+	if cur, ok := store.daily_counts[key]; ok {
+		if cur <= 1 {
+			dk, _ := delete_key(&store.daily_counts, key)
+			delete(dk.contact, store.allocator)
+		} else {
+			store.daily_counts[key] = cur - 1
+		}
+	}
+}
+
+@(private)
 get_daily_count :: proc(store: ^Contact_Store, norm_contact: string, today: Day_Stamp) -> int {
 	if cur, ok := store.daily_counts[Daily_Key{contact = norm_contact, day = today}]; ok {
 		return cur
@@ -218,6 +238,7 @@ upsert_challenge :: proc(
 	norm_contact: string,
 	ch: Otp_Challenge,
 ) {
+	assert(store.initialized && store.allocator.procedure != nil)
 	if existing, ok := store.challenges[norm_contact]; ok {
 		free_challenge_strings(existing, store.allocator)
 		store.challenges[norm_contact] = ch
