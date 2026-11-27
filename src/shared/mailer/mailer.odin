@@ -8,7 +8,80 @@ import json "../json"
 import url_encoding "../url_encoding"
 
 @(private)
+MAX_OWNER_SMS_BYTES :: 320
+
+@(private)
 global_config: config.Mailer_Config
+
+@(private)
+escape_html :: proc(s: string, allocator := context.temp_allocator) -> string {
+	if strings.index_any(s, "&<>\"'") < 0 {
+		return s
+	}
+	b := strings.builder_make(allocator)
+	for i := 0; i < len(s); i += 1 {
+		switch s[i] {
+		case '&':
+			strings.write_string(&b, "&amp;")
+		case '<':
+			strings.write_string(&b, "&lt;")
+		case '>':
+			strings.write_string(&b, "&gt;")
+		case '"':
+			strings.write_string(&b, "&quot;")
+		case '\'':
+			strings.write_string(&b, "&#39;")
+		case:
+			strings.write_byte(&b, s[i])
+		}
+	}
+	return strings.to_string(b)
+}
+
+@(private)
+strip_crlf :: proc(s: string, allocator := context.temp_allocator) -> string {
+	if strings.index_any(s, "\r\n") < 0 {
+		return s
+	}
+	b := strings.builder_make(allocator)
+	for i := 0; i < len(s); i += 1 {
+		if s[i] != '\r' && s[i] != '\n' {
+			strings.write_byte(&b, s[i])
+		}
+	}
+	return strings.to_string(b)
+}
+
+@(private)
+is_ascii_digits :: proc(s: string) -> bool {
+	if len(s) == 0 {
+		return false
+	}
+	for b in transmute([]u8)s {
+		if b < '0' || b > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+@(private)
+truncate_utf8 :: proc(s: string, max_bytes: int) -> string {
+	if len(s) <= max_bytes {
+		return s
+	}
+	if max_bytes <= 0 {
+		return ""
+	}
+	last_valid := 0
+	for _, idx in s {
+		if idx > max_bytes {
+			return s[:last_valid]
+		}
+		last_valid = idx
+	}
+	return s[:last_valid]
+}
 
 init :: proc(mailer_config: config.Mailer_Config) {
 	global_config = mailer_config
@@ -18,11 +91,11 @@ init :: proc(mailer_config: config.Mailer_Config) {
 }
 
 is_email_configured :: proc() -> bool {
-	return len(global_config.cloudflare_account_id) > 0 && len(global_config.cloudflare_api_token) > 0
+	return len(global_config.cloudflare_account_id) > 0 && len(global_config.cloudflare_api_token) > 0 && len(global_config.from) > 0
 }
 
 send_html_email :: proc(to: string, subject: string, html_body: string, text_body := "") -> bool {
-	if !is_email_configured() {
+	if !is_email_configured() || len(strings.trim_space(to)) == 0 {
 		return false
 	}
 
@@ -36,9 +109,11 @@ send_html_email :: proc(to: string, subject: string, html_body: string, text_bod
 		json.escape(plain),
 	)
 
-	url := fmt.tprintf("https://api.cloudflare.com/client/v4/accounts/%s/email/sending/send", global_config.cloudflare_account_id)
+	account_id := strip_crlf(global_config.cloudflare_account_id)
+	api_token := strip_crlf(global_config.cloudflare_api_token)
+	url := fmt.tprintf("https://api.cloudflare.com/client/v4/accounts/%s/email/sending/send", account_id)
 	headers := [?]string{
-		fmt.tprintf("Authorization: Bearer %s", global_config.cloudflare_api_token),
+		fmt.tprintf("Authorization: Bearer %s", api_token),
 		"Content-Type: application/json",
 	}
 
@@ -54,6 +129,11 @@ send_html_email :: proc(to: string, subject: string, html_body: string, text_bod
 }
 
 send_otp_email :: proc(to: string, name: string, code: string) -> bool {
+	if len(strings.trim_space(to)) == 0 {
+		return false
+	}
+	escaped_name := escape_html(name)
+	escaped_code := escape_html(code)
 	html := fmt.tprintf(
 		`<!DOCTYPE html>
 <html>
@@ -81,14 +161,21 @@ send_otp_email :: proc(to: string, name: string, code: string) -> bool {
   </table>
 </body>
 </html>`,
-		name,
-		code,
+		escaped_name,
+		escaped_code,
 	)
-	return send_html_email(to, "Your verification code", html)
+	text_body := fmt.tprintf("Hello %s,\n\nYour 6-digit verification code is: %s\n", name, code)
+	return send_html_email(to, "Your verification code", html, text_body)
 }
 
 send_owner_email :: proc(name: string, company: string, contact: string) -> bool {
+	if len(strings.trim_space(global_config.to_owner)) == 0 {
+		return false
+	}
 	subject := "Reach out request"
+	escaped_name := escape_html(name)
+	escaped_company := escape_html(company)
+	escaped_contact := escape_html(contact)
 	html := fmt.tprintf(
 		`<!DOCTYPE html>
 <html>
@@ -120,27 +207,31 @@ send_owner_email :: proc(name: string, company: string, contact: string) -> bool
   </table>
 </body>
 </html>`,
-		name,
-		company,
-		contact,
+		escaped_name,
+		escaped_company,
+		escaped_contact,
 	)
-	return send_html_email(global_config.to_owner, subject, html)
+	text_body := fmt.tprintf("Verified Reach Out\n\nName: %s\nResort / Company: %s\nContact: %s\n", name, company, contact)
+	return send_html_email(global_config.to_owner, subject, html, text_body)
 }
 
 send_sms :: proc(to: string, body: string) -> bool {
-	if len(global_config.twilio_account_sid) == 0 || len(global_config.twilio_api_key_sid) == 0 || len(global_config.twilio_api_key_secret) == 0 || len(global_config.twilio_from) == 0 {
+	if len(strings.trim_space(to)) == 0 || len(global_config.twilio_account_sid) == 0 || len(global_config.twilio_api_key_sid) == 0 || len(global_config.twilio_api_key_secret) == 0 || len(global_config.twilio_from) == 0 {
 		return false
 	}
 	target := to
-	if !strings.has_prefix(target, "+") && len(target) == 7 {
+	if !strings.has_prefix(target, "+") && len(target) == 7 && is_ascii_digits(target) {
 		target = fmt.tprintf("+960%s", target)
 	}
 
-	credentials := fmt.tprintf("%s:%s", global_config.twilio_api_key_sid, global_config.twilio_api_key_secret)
+	api_key_sid := strip_crlf(global_config.twilio_api_key_sid)
+	api_key_secret := strip_crlf(global_config.twilio_api_key_secret)
+	credentials := fmt.tprintf("%s:%s", api_key_sid, api_key_secret)
 	auth_base64 := base64.encode(transmute([]u8)credentials, allocator = context.temp_allocator)
 	form := fmt.tprintf("To=%s&From=%s&Body=%s", url_encoding.encode(target), url_encoding.encode(global_config.twilio_from), url_encoding.encode(body))
 
-	url := fmt.tprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json", global_config.twilio_account_sid)
+	account_sid := strip_crlf(global_config.twilio_account_sid)
+	url := fmt.tprintf("https://api.twilio.com/2010-04-01/Accounts/%s/Messages.json", account_sid)
 	headers := [?]string{
 		fmt.tprintf("Authorization: Basic %s", auth_base64),
 		"Content-Type: application/x-www-form-urlencoded",
@@ -158,6 +249,12 @@ send_sms :: proc(to: string, body: string) -> bool {
 }
 
 send_owner_sms :: proc(name: string, company: string, contact: string) -> bool {
+	if len(strings.trim_space(global_config.owner_phone)) == 0 {
+		return false
+	}
 	body := fmt.tprintf("Verification code confirmed for reach out request: %s, %s, %s", name, company, contact)
+	if len(body) > MAX_OWNER_SMS_BYTES {
+		body = fmt.tprintf("%s...", truncate_utf8(body, MAX_OWNER_SMS_BYTES - 3))
+	}
 	return send_sms(global_config.owner_phone, body)
 }
