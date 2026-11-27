@@ -25,8 +25,7 @@
         <h1 class="hero-stage__name">Ahmed Shaamil</h1>
         <div class="hero-stage__meta">
           <p class="hero-stage__meta-line hero-stage__meta-line--lead">Products &amp; Development Specialist</p>
-          <p class="hero-stage__meta-line">Resort Systems, Data &amp; Development</p>
-          <p class="hero-stage__meta-line">2017 — now · 110+ Properties</p>
+          <p class="hero-stage__meta-line">Hospitality Systems, Data &amp; Development</p>
         </div>
       </div>
     </section>
@@ -39,20 +38,16 @@
             <div class="hospitality-index__eyebrow">
               <span class="hospitality-index__eyebrow-num">01</span>
               <span class="hospitality-index__eyebrow-rule" aria-hidden="true"></span>
-              <span class="hospitality-index__eyebrow-label">Hospitality Systems</span>
+              <span class="hospitality-index__eyebrow-label">Hospitality Industry</span>
             </div>
 
             <h2 id="hospitality-index-heading" class="hospitality-index__statement">
-              Built with <em>kindness</em>, optimized for <em>efficiency</em>.
+              Proactive <em>delivery</em>, uncompromised <em>precision</em>.
             </h2>
 
             <p class="hospitality-index__note">
-              Core enterprise architecture, PMS/POS integrations, and operational analytics across 100+ properties.
+              Core enterprise configuration architeture design, implementation and ingeration.
             </p>
-
-            <div class="hospitality-index__colophon" aria-hidden="true">
-              <span>Hospitality Domain</span>
-            </div>
           </aside>
 
           <div class="hospitality-index__index-wrap">
@@ -65,7 +60,7 @@
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">01</span>
                 <h3 class="hospitality-index__title">Enterprise Systems Architecture</h3>
-                <span class="hospitality-index__tag">Core Infrastructure</span>
+                <span class="hospitality-index__tag">Infra</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">02</span>
@@ -80,27 +75,27 @@
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">04</span>
                 <h3 class="hospitality-index__title">Reporting &amp; Analytics</h3>
-                <span class="hospitality-index__tag">BUSINESS INTELLIGENCE</span>
+                <span class="hospitality-index__tag">Data</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">05</span>
                 <h3 class="hospitality-index__title">Data Warehousing <br />&amp; PowerBI</h3>
-                <span class="hospitality-index__tag">Pipelines &amp; Dashboards</span>
+                <span class="hospitality-index__tag">Data</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">06</span>
                 <h3 class="hospitality-index__title">POS Implementation</h3>
-                <span class="hospitality-index__tag">Greenfield &amp; Migration</span>
+                <span class="hospitality-index__tag">On Field</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">07</span>
-                <h3 class="hospitality-index__title">Fiscal &amp; Compliance Interfaces</h3>
-                <span class="hospitality-index__tag">Tax &amp; Regulatory</span>
+                <h3 class="hospitality-index__title">Fiscal Interfaces</h3>
+                <span class="hospitality-index__tag">Regulatory</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">08</span>
-                <h3 class="hospitality-index__title">Payment Gateway &amp; EFT</h3>
-                <span class="hospitality-index__tag">Terminal &amp; Settlement</span>
+                <h3 class="hospitality-index__title">Payment Gateway</h3>
+                <span class="hospitality-index__tag">Settlement</span>
               </li>
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">09</span>
@@ -110,7 +105,7 @@
               <li class="hospitality-index__item" tabindex="0">
                 <span class="hospitality-index__num" aria-hidden="true">10</span>
                 <h3 class="hospitality-index__title">Hotline Support</h3>
-                <span class="hospitality-index__tag">Mission-Critical Ops</span>
+                <span class="hospitality-index__tag">Critical Ops</span>
               </li>
             </ol>
           </div>
@@ -126,7 +121,7 @@
             <span class="engineering-pillars__eyebrow">
               <span class="engineering-pillars__eyebrow-num">02</span>
               <span class="engineering-pillars__eyebrow-rule" aria-hidden="true"></span>
-              <span>Engineering &amp; Systems</span>
+              <span>Software &amp; Systems Engineering</span>
             </span>
           </div>
           <div class="engineering-pillars__intro">
@@ -134,7 +129,7 @@
               Software &amp; <em>Systems</em>
             </h2>
             <p class="engineering-pillars__lede">
-              From everyday application tooling and automation to low-latency media, compilers, and reverse engineering.
+              From everyday applications, tooling, scripts to high-performance systems programming, I build them all for production.
             </p>
           </div>
         </header>
@@ -145,9 +140,9 @@
               <div class="engineering-pillars__numeral-row">
                 <span class="engineering-pillars__numeral" aria-hidden="true">I</span>
               </div>
-              <h3 id="engineering-pillars-pillar-1" class="engineering-pillars__pillar-title">01 / Applications &amp; Automation</h3>
+              <h3 id="engineering-pillars-pillar-1" class="engineering-pillars__pillar-title">Applications &amp; Automation</h3>
               <p class="engineering-pillars__pillar-desc">
-                Practical software, internal utilities, and workflow automation built for reliability.
+                Basic software related to simple business logic, automation, tooling, data processing piepelines, ect.
               </p>
             </div>
 
@@ -156,57 +151,49 @@
                 <span class="engineering-pillars__index">01.1</span>
                 <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Web Programming</h4>
-                  <p class="engineering-pillars__detail">Full-stack HTTP services, templates, and reactive front-end interfaces.</p>
+                  <p class="engineering-pillars__detail">Full stack web design, development, cloud native deployment and security.</p>
                 </div>
-                <span class="engineering-pillars__tag">Full-Stack</span>
+                <span class="engineering-pillars__tag">Full Stack</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">01.2</span>
                 <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Desktop Programming</h4>
-                  <p class="engineering-pillars__detail">Native Windows &amp; cross-platform GUI applications and system utilities.</p>
+                  <p class="engineering-pillars__detail">Native Windows &amp; cross platform GUI applications for business, productivity and tooling.</p>
                 </div>
-                <span class="engineering-pillars__tag">Native UI</span>
+                <span class="engineering-pillars__tag">Desktop</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">01.3</span>
                 <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Tools Programming</h4>
-                  <p class="engineering-pillars__detail">CLI utilities, code generators, and developer-facing workflow tools.</p>
+                  <p class="engineering-pillars__detail">CLI  &amp; GUI tools for administration, configuration, maintenance and implementation purposes to boost productivity across the team.</p>
                 </div>
-                <span class="engineering-pillars__tag">CLI &amp; Gen</span>
+                <span class="engineering-pillars__tag">Tools</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">01.4</span>
                 <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Scripting &amp; Automation</h4>
-                  <p class="engineering-pillars__detail">Data pipelines, batch processors, and operational task automation.</p>
+                  <p class="engineering-pillars__detail">Automation scripts, data warehousing and data processing.</p>
                 </div>
-                <span class="engineering-pillars__tag">Pipelines</span>
+                <span class="engineering-pillars__tag">Scripting</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">01.5</span>
                 <div class="engineering-pillars__content">
-                  <h4 class="engineering-pillars__name">API &amp; Webhook Integrations</h4>
-                  <p class="engineering-pillars__detail">Third-party service bridges, auth flows, and resilient sync workers.</p>
+                  <h4 class="engineering-pillars__name">Database</h4>
+                  <p class="engineering-pillars__detail">Data modeling, query optimization and data processing automation.</p>
                 </div>
-                <span class="engineering-pillars__tag">REST &amp; RPC</span>
+                <span class="engineering-pillars__tag">SQL &amp; Power BI</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">01.6</span>
                 <div class="engineering-pillars__content">
-                  <h4 class="engineering-pillars__name">Database &amp; ETL Tooling</h4>
-                  <p class="engineering-pillars__detail">Schema design, query optimization, and automated data ingestion.</p>
-                </div>
-                <span class="engineering-pillars__tag">SQL &amp; Schemas</span>
-              </li>
-              <li class="engineering-pillars__item">
-                <span class="engineering-pillars__index">01.7</span>
-                <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Build &amp; Release Pipelines</h4>
-                  <p class="engineering-pillars__detail">Automated packaging, asset compilation, and deployment scripts.</p>
+                  <p class="engineering-pillars__detail">Continuous integration and deployment workflows setup and maintenance.</p>
                 </div>
-                <span class="engineering-pillars__tag">CI / Tooling</span>
+                <span class="engineering-pillars__tag">CI/CD</span>
               </li>
             </ol>
           </article>
@@ -218,9 +205,9 @@
               <div class="engineering-pillars__numeral-row">
                 <span class="engineering-pillars__numeral" aria-hidden="true">II</span>
               </div>
-              <h3 id="engineering-pillars-pillar-2" class="engineering-pillars__pillar-title">02 / Systems &amp; Internals</h3>
+              <h3 id="engineering-pillars-pillar-2" class="engineering-pillars__pillar-title">Systems &amp; Low level Engineering</h3>
               <p class="engineering-pillars__pillar-desc">
-                Performance-critical engineering, binary analysis, and custom language architecture.
+                Performance critical engineering, reverse engineering, cryptography and other low level systems programming.
               </p>
             </div>
 
@@ -229,57 +216,49 @@
                 <span class="engineering-pillars__index">02.1</span>
                 <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Language Design</h4>
-                  <p class="engineering-pillars__detail">Lexers, parsers, ASTs, and domain-specific template compilers.</p>
+                  <p class="engineering-pillars__detail">Lexers, parsers, ASTs and programming language implementations.</p>
                 </div>
                 <span class="engineering-pillars__tag">Compilers</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">02.2</span>
                 <div class="engineering-pillars__content">
-                  <h4 class="engineering-pillars__name">Low-Latency Video</h4>
-                  <p class="engineering-pillars__detail">Real-time frame pipelines, hardware decoding, and minimal-jitter playback.</p>
+                  <h4 class="engineering-pillars__name">Low Latency Reactive Systems Design</h4>
+                  <p class="engineering-pillars__detail">Optimizing binary communication for real-time applications.</p>
                 </div>
-                <span class="engineering-pillars__tag">Real-Time</span>
+                <span class="engineering-pillars__tag">Real Time</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">02.3</span>
                 <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Reverse Engineering &amp; Bug Hunting</h4>
-                  <p class="engineering-pillars__detail">Binary decompilation, protocol inspection, and root-cause diagnostics.</p>
+                  <p class="engineering-pillars__detail">Binary decompilation, network analysis and debugging.</p>
                 </div>
                 <span class="engineering-pillars__tag">Analysis</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">02.4</span>
                 <div class="engineering-pillars__content">
-                  <h4 class="engineering-pillars__name">String Interpolation Architecture</h4>
-                  <p class="engineering-pillars__detail">High-efficiency, zero-allocation formatting and template emission.</p>
+                  <h4 class="engineering-pillars__name">High Performance String Concatenation</h4>
+                  <p class="engineering-pillars__detail">Extremely efficient allocation free string manipulation.</p>
                 </div>
-                <span class="engineering-pillars__tag">Zero-Alloc</span>
+                <span class="engineering-pillars__tag">Ones &amp; Zeros</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">02.5</span>
                 <div class="engineering-pillars__content">
                   <h4 class="engineering-pillars__name">Network &amp; Socket Programming</h4>
-                  <p class="engineering-pillars__detail">Event-driven I/O loops, raw TCP/HTTP engines, and connection pooling.</p>
+                  <p class="engineering-pillars__detail">Concurrent network and socket programming on both Linux and Windows.</p>
                 </div>
                 <span class="engineering-pillars__tag">IOCP &amp; Epoll</span>
               </li>
               <li class="engineering-pillars__item">
                 <span class="engineering-pillars__index">02.6</span>
                 <div class="engineering-pillars__content">
-                  <h4 class="engineering-pillars__name">Systems &amp; Concurrency Architecture</h4>
-                  <p class="engineering-pillars__detail">Lock-free primitives, async I/O orchestration, and multi-threaded runtimes.</p>
+                  <h4 class="engineering-pillars__name">Cryptography &amp; Cybersecurity</h4>
+                  <p class="engineering-pillars__detail">Maintaining secure cloud native services require intense security practices.</p>
                 </div>
-                <span class="engineering-pillars__tag">Concurrency</span>
-              </li>
-              <li class="engineering-pillars__item">
-                <span class="engineering-pillars__index">02.7</span>
-                <div class="engineering-pillars__content">
-                  <h4 class="engineering-pillars__name">Binary &amp; Protocol Parsing</h4>
-                  <p class="engineering-pillars__detail">Zero-copy frame decoders, custom wire formats, and state machines.</p>
-                </div>
-                <span class="engineering-pillars__tag">Wire Formats</span>
+                <span class="engineering-pillars__tag">Security</span>
               </li>
             </ol>
           </article>
@@ -301,10 +280,10 @@
         <article class="archive__cell archive__cell--hero">
           <div class="archive__hero-body">
             <h2 id="archive-heading" class="archive__headline">
-              This page is powered by <em>.odhtml</em>—a transpiled templating language I created.
+              This page is rendered using <em>odnet</em>. An http server and a transpiled templating language I created.
             </h2>
             <p class="archive__subcopy">
-              Written as typed, declarative HTML fragments and compiled ahead-of-time into native Odin procedures—zero reflection, zero heap churn.
+              Written in a memory managed, type checked language and is hyper optimized for maximum throughput using minimal allocations and concurrent processing.
             </p>
           </div>
         </article>
@@ -321,7 +300,7 @@
               </summary>
               <div class="archive__panel">
                 <p class="archive__answer">
-                  <code class="archive__inline-code">.odhtml</code> is a custom transpiled templating language created by me. It pairs semantic HTML5 with typed <code class="archive__inline-code">&#64;props(...)</code> declarations.
+                  <code class="archive__inline-code">.odhtml</code> is an amulgamation of semantic HTML5 and odin programming language. <code class="archive__inline-code">&#64;props(...)</code> declarations.
                 </p>
               </div>
             </details>
@@ -336,7 +315,7 @@
               </summary>
               <div class="archive__panel">
                 <p class="archive__answer">
-                  At build time, <code class="archive__inline-code">odnetgen</code> discovers templates and emits type-safe Odin procedures into an Odin file, similar to Go <code class="archive__inline-code">templ</code>.
+                  At build time, <code class="archive__inline-code">odnetgen</code> discovers all .odhtml files and emits type-safe Odin procedures, similar to Go <code class="archive__inline-code">templ</code>.
                 </p>
               </div>
             </details>
@@ -351,7 +330,7 @@
               </summary>
               <div class="archive__panel">
                 <p class="archive__answer">
-                  For the challenge. Also Go is a garbage-collected language. I just had to create a better solution in a memory-managed language.
+                  For the challenge. Also Go is a garbage-collected language. I just had to create a better solution in a memory managed language.
                 </p>
               </div>
             </details>
@@ -395,7 +374,7 @@
               <span class="archive__step-role">binary</span>
             </li>
           </ol>
-          <p class="archive__pipeline-note">Win &amp; Linux hyper optimized multi threaded server for maximum throughput.</p>
+          <p class="archive__pipeline-note">Create language server and language client for enhanced development experience.</p>
         </article>
 
         <div class="archive__cell archive__cell--cta">
@@ -484,7 +463,7 @@
         <div class="section-eyebrow">
           <span class="section-eyebrow__num">06</span>
           <span class="section-eyebrow__rule" aria-hidden="true"></span>
-          <span class="section-eyebrow__label">Selected Resorts &amp; Clients</span>
+          <span class="section-eyebrow__label">Selected Clients</span>
         </div>
       </div>
 

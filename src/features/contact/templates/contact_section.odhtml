@@ -16,9 +16,10 @@
     Hello Shaamil, I’m
     <input class="contact-form__input" type="text" name="name" value="{ui.escape_html(vm.name)}" placeholder="your name" required />
     from
-    <input class="contact-form__input" type="text" name="company" value="{ui.escape_html(vm.company)}" placeholder="resort / company" required />.
+    <input class="contact-form__input" type="text" name="company" value="{ui.escape_html(vm.company)}" placeholder="company" required />.
     You can reach me at
     <input class="contact-form__input" type="text" name="contact" value="{ui.escape_html(vm.contact)}" placeholder="email or phone" required />.
+    Hope to get in touch with you soon!
   </p>
   <button class="btn" type="submit">Request Reach Out →</button>
 @if (vm.has_error) {
