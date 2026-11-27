@@ -42,6 +42,11 @@ CURLOPT_WRITEFUNCTION :: 20011
 CURLINFO_RESPONSE_CODE :: 0x200002
 
 @(private)
+DEFAULT_CONNECT_TIMEOUT_SECONDS :: c.long(5)
+@(private)
+DEFAULT_REQUEST_TIMEOUT_SECONDS :: c.long(8)
+
+@(private)
 foreign curl {
 	curl_global_init :: proc(flags: c.long) -> c.int ---
 	curl_easy_init :: proc() -> CURL ---
@@ -90,7 +95,13 @@ curl_write_discard :: proc "c" (ptr: rawptr, size: c.size_t, nmemb: c.size_t, us
 }
 
 @(private)
-http_post :: proc(url: string, headers: []string, body: string) -> (status: int, ok: bool) {
+http_post :: proc(
+	url: string,
+	headers: []string,
+	body: string,
+	connect_timeout_secs := DEFAULT_CONNECT_TIMEOUT_SECONDS,
+	timeout_secs := DEFAULT_REQUEST_TIMEOUT_SECONDS,
+) -> (status: int, ok: bool) {
 	if !strings.has_prefix(url, "https://") {
 		fmt.eprintfln("[MAILER] refusing non-HTTPS URL: %s", url)
 		return 0, false
@@ -114,10 +125,12 @@ http_post :: proc(url: string, headers: []string, body: string) -> (status: int,
 		return 0, false
 	}
 
-	if !curl_setopt(handle, CURLOPT_CONNECTTIMEOUT, "CURLOPT_CONNECTTIMEOUT", c.long(10)) {
+	connect_timeout := connect_timeout_secs > 0 ? connect_timeout_secs : DEFAULT_CONNECT_TIMEOUT_SECONDS
+	request_timeout := timeout_secs > 0 ? timeout_secs : DEFAULT_REQUEST_TIMEOUT_SECONDS
+	if !curl_setopt(handle, CURLOPT_CONNECTTIMEOUT, "CURLOPT_CONNECTTIMEOUT", connect_timeout) {
 		return 0, false
 	}
-	if !curl_setopt(handle, CURLOPT_TIMEOUT, "CURLOPT_TIMEOUT", c.long(20)) {
+	if !curl_setopt(handle, CURLOPT_TIMEOUT, "CURLOPT_TIMEOUT", request_timeout) {
 		return 0, false
 	}
 	when ODIN_OS != .Windows {
