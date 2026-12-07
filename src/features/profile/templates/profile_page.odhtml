@@ -276,6 +276,17 @@
         </div>
       </div>
 
+      <header class="archive__benchmark">
+        <div class="archive__benchmark-heading">
+          <span class="archive__benchmark-rule" aria-hidden="true"></span>
+          <p class="archive__benchmark-title">1 Million <em>Req/Sec</em></p>
+          <span class="archive__benchmark-rule" aria-hidden="true"></span>
+        </div>
+        <p class="archive__benchmark-sub">
+          A webserver that can render webpages at a million req/sec on a single server. I write to scale both horizontally and vertically.
+        </p>
+      </header>
+
       <div class="archive__matrix">
         <article class="archive__cell archive__cell--hero">
           <div class="archive__hero-body">
@@ -300,7 +311,7 @@
               </summary>
               <div class="archive__panel">
                 <p class="archive__answer">
-                  <code class="archive__inline-code">.odhtml</code> is an amalgamation of semantic HTML5 and odin programming language. <code class="archive__inline-code">&#64;props(...)</code> declarations.
+                  <code class="archive__inline-code">.odhtml</code> is an amalgamation of semantic HTML5 and odin programming language. Define your variables and use them within the html itself. 
                 </p>
               </div>
             </details>
@@ -374,7 +385,7 @@
               <span class="archive__step-role">binary</span>
             </li>
           </ol>
-          <p class="archive__pipeline-note">Create language server and language client for enhanced development experience.</p>
+          <p class="archive__pipeline-note">Created a language server and language client for better development experience.</p>
         </article>
 
         <div class="archive__cell archive__cell--cta">

@@ -103,6 +103,10 @@
         contactSection.innerHTML = html;
         syncInlineInputs(contactSection);
         focusFirstEmptySlot(contactSection);
+      } else {
+        buttons.forEach((btn) => {
+          btn.disabled = false;
+        });
       }
     } catch (err) {
       console.error('[contact] request failed', err);

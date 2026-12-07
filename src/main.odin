@@ -22,12 +22,16 @@ main :: proc() {
 
 	server_config := http.DEFAULT_CONFIG
 	server_config.port = app_config.port
+	server_config.num_workers = 1
 	server_config.max_connections = 64
-	server_config.recv_buffer_size = 32768
-	server_config.send_buffer_size = 524288
+	server_config.send_buffer_size = 64 * 1024
+	server_config.cork_buffer_size = 64 * 1024
+	server_config.request_arena_size = 256 * 1024
+	server_config.keep_alive_secs = 150
 
 	server: http.Server
 	http.server_init(&server, server_config)
+	defer http.server_destroy(&server)
 
 	profile.register_routes(&server, contact.render_default_contact_slot)
 	contact.register_routes(&server)
@@ -36,6 +40,7 @@ main :: proc() {
 	static_options := http.DEFAULT_STATIC_OPTIONS
 	static_options.index_file = ""
 	static_options.in_memory = true
+	static_options.max_ram_file_size = 5 * 1024 * 1024
 	static_options.max_age_seconds = 10
 
 	if !http.server_static(&server, "/", "static", static_options) {
