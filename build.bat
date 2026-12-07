@@ -70,7 +70,6 @@ if "%HAS_TEMPLATES%"=="1" (
 )
 
 REM 4. Build Odin application
-if exist "lib\curl\libcurl-x64.dll" copy /Y "lib\curl\libcurl-x64.dll" "output\libcurl-x64.dll" >nul
 echo [3/3] Building Odin app from '!ODIN_TARGET!'...
 odin build !ODIN_TARGET! -out:output\app.exe -o:speed
 if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%

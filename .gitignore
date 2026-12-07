@@ -2,4 +2,3 @@ output/
 static/css/styles.css
 *template_gen.odin
 .env
-lib/curl/

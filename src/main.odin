@@ -27,7 +27,7 @@ main :: proc() {
 	server_config.send_buffer_size = 64 * 1024
 	server_config.cork_buffer_size = 64 * 1024
 	server_config.request_arena_size = 256 * 1024
-	server_config.keep_alive_secs = 150
+	server_config.keep_alive_secs = 8
 
 	server: http.Server
 	http.server_init(&server, server_config)

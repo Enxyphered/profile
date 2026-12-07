@@ -10,7 +10,6 @@ This is my personal website project, built in [Odin](https://odin-lang.org/) usi
   git submodule update --init --recursive
   ```
 - Environment variables configured: copy `example.env` to `.env` and fill in your values.
-- `libcurl` (`lib/curl/libcurl-x64.dll` and `lib/curl/libcurl.dll.a`) for outbound HTTP/email/SMS requests.
 
 ## `.odhtml` Tooling & Setup (`odnet`)
 
